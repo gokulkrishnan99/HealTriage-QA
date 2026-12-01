@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+build/
+dist/
+.venv/
+venv/
+
+# Tooling & Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Test & Benchmark Artifacts
+allure-results/
+allure-report/
+playwright-report/
+test-results/
+benchmarks/results/*.json
+benchmarks/results/*.md
+!benchmarks/results/.gitkeep
+
+# Local Data & Secrets
+data/*.db
+data/*.sqlite
+data/*.faiss
+data/*.pkl
+.env
+.env.local
+*.key
+*.pem
+.local-tools/
+poetry.toml
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

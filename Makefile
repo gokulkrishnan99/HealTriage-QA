@@ -1,0 +1,44 @@
+.PHONY: help install lint typecheck test test-unit test-e2e benchmark demo docker-up docker-down report-weekly clean
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+install: ## Install dependencies and Playwright Chromium browser
+	poetry install
+	poetry run playwright install chromium
+
+install-embeddings: ## Install optional local embeddings (sentence-transformers + FAISS)
+	poetry install --with embeddings
+
+lint: ## Run Ruff linter and format check
+	poetry run ruff check src tests benchmarks
+	poetry run ruff format --check src tests benchmarks
+
+typecheck: ## Run strict mypy type checks
+	poetry run mypy src
+
+test: test-unit test-e2e ## Run full unit and e2e test suites
+
+test-unit: ## Run unit tests with coverage gate
+	poetry run pytest tests/unit --cov=src/sentinel --cov-report=term-missing
+
+test-e2e: ## Run Playwright e2e tests against configured app profile
+	poetry run pytest tests/e2e --alluredir=allure-results
+
+benchmark: ## Run reproducible evaluation harness (Mock LLM default) and regenerate README table
+	poetry run python -m benchmarks.run --provider $(or $(PROVIDER),mock)
+
+demo: ## Run the 2-minute end-to-end self-healing & triage demo
+	@echo "Demo entrypoint will be wired across Phases 1-5 (SauceDemo + Chaos Mutator + Triage/Heal + Grafana)."
+
+docker-up: ## Start local Docker Compose stack
+	docker compose up -d
+
+docker-down: ## Stop local Docker Compose stack
+	docker compose down
+
+report-weekly: ## Generate Markdown + HTML weekly Quality Report
+	poetry run python -m sentinel.reporting.weekly
+
+clean: ## Remove generated caches and test artifacts
+	rm -rf .pytest_cache .mypy_cache .ruff_cache allure-results allure-report test-results playwright-report htmlcov .coverage

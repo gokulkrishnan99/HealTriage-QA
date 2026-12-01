@@ -1,0 +1,100 @@
+# SentinelAI-QA
+
+> **Self-healing, self-explaining test automation with measured trust.**
+
+---
+
+## 1. Demo
+
+> **[Placeholder — Phase 9]** 30-second GIF: *locator breaks -> Failure Triage Agent classifies -> Locator Healing Agent passes 6-point validation gate -> git-diff patch applied & rerun passes -> Grafana dashboard updates.*
+
+---
+
+## 2. Benchmark Results (`make benchmark`)
+
+> All metrics below are generated reproducibly by `make benchmark` across the fault-injection harness (>= 100 locator mutations + >= 40 labeled failure bundles). No metrics are fabricated before the corresponding phase benchmarks run.
+
+| Baseline / Configuration | Triage Accuracy (Macro F1) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **No-AI Retry** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
+| **Rules-Only** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
+| **Rules + Mock LLM (CI)** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
+| **Rules + Ollama (Local)** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
+| **Rules + Anthropic Claude** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
+
+---
+
+## 3. Architecture
+
+```mermaid
+flowchart TD
+    App["Target App (SauceDemo or YAML Profile)"] --> Mutator["Chaos DOM Mutator (Playwright page.route)"]
+    Mutator --> Runner["Playwright + Pytest Runner (POM + Allure)"]
+    Runner --> Bundle["FailureBundle (DOM, HAR, Trace, Screenshot, Kafka)"]
+    Bundle --> Redact["PII Redaction & Untrusted DOM Sanitizer"]
+    Redact --> Graph["LangGraph Orchestrator"]
+
+    Graph --> Triage["Failure Triage Agent (Rules-First + FAISS + LLM)"]
+    Graph --> Heal["Locator Healing Agent (Fingerprints + Embeddings + LLM)"]
+    Graph --> Risk["Risk-Based Selection Agent (Git Diff + History)"]
+    Graph --> Gen["Test Gen + Review Agent (Story -> POM + Mutation Check)"]
+
+    Heal --> Gate["6-Point Deterministic Validation Gate"]
+    Gate -->|"Pass & Conf >= Threshold"| Patch["Git Diff Patch Suggestion"]
+    Gate -->|"Fail or Low Confidence"| Review["Human Review Queue"]
+
+    Triage --> Store["SQLite + FAISS Memory & Feedback Loop"]
+    Patch --> Store
+    Review --> Store
+    Graph --> Explain["ExplainabilityRecord -> Prometheus / Grafana / OTel / MCP"]
+```
+
+Deep dive: [Architecture & Sequence Diagrams](docs/architecture.md) | [ADRs](docs/design-decisions/ADR-001-rules-first-triage-and-pluggable-llm.md) | [Threat Model](docs/threat-model.md)
+
+---
+
+## 4. Run It in 2 Minutes
+
+```bash
+git clone https://github.com/gokulkrishnan99/sentinel-ai-qa.git
+cd sentinel-ai-qa
+cp .env.example .env
+make install
+make demo        # Runs SauceDemo + Chaos DOM Mutator + Mock LLM triage & validated heal
+```
+
+**Windows PowerShell (without `make` or Docker):**
+
+```powershell
+.\scripts\tasks.ps1 setup      # Installs project-local Python 3.12, Poetry, deps & Chromium via uv
+.\scripts\tasks.ps1 test-unit  # Runs pytest unit suite with >=80% coverage gate
+.\scripts\tasks.ps1 test-e2e   # Runs Playwright SauceDemo suite + Allure output
+```
+
+> **Single Config for Repo Owner:** Update `[tool.sentinel]` (`github_owner` / `repo_name`) in [pyproject.toml](pyproject.toml); GitHub Actions derives Pages URLs automatically from repository context.
+
+---
+
+## 5. Honest Limitations
+
+AI cannot safely replace deterministic assertions or understand full product redesigns on its own. Known boundaries documented in [docs/limitations.md](docs/limitations.md):
+- Closed Shadow DOM, `<canvas>`/WebGL, cross-origin `<iframe>` elements, and CAPTCHA/anti-bot gates are out of scope.
+- Locator healing repairs **selector drift** only—semantic workflow changes deliberately fail the 6-point gate and escalate to human review.
+- Mock LLM CI benchmarks validate deterministic rules, validation gates, and pipeline wiring; semantic LLM generalization is measured separately in nightly Anthropic/Ollama runs.
+
+---
+
+## 6. Build Progress
+
+| Phase | Milestone | Status |
+| :--- | :--- | :--- |
+| **0** | Architecture, repo scaffold, core contracts, ADRs, threat model, risks | Complete |
+| **1** | Playwright + Pytest + Allure SauceDemo suite, Docker, CI baseline | Complete |
+| **2** | Chaos DOM Mutator + evaluation harness skeleton + Mock LLM | Pending |
+| **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Pending |
+| **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Pending |
+| **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report | Pending |
+| **6** | Risk-Based Test Selection Agent + replay benchmark | Pending |
+| **7** | Test Generation + Review Agent + mutation check + PR automation | Pending |
+| **8** | `sentinel-mcp` server + ask-the-run CLI + feedback loop + weekly report | Pending |
+| **9** | Final README metrics, 30s GIF, 90s demo script, release `v0.1.0` | Pending |

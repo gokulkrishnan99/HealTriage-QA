@@ -1,0 +1,95 @@
+[tool.poetry]
+name = "sentinel-ai-qa"
+version = "0.1.0"
+description = "Self-healing, self-explaining test automation with measured trust."
+authors = ["K Gokulakrishnan <gokulkrishnan99@users.noreply.github.com>"]
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/gokulkrishnan99/sentinel-ai-qa"
+packages = [{ include = "sentinel", from = "src" }]
+
+[tool.poetry.dependencies]
+python = ">=3.12,<3.14"
+pydantic = "^2.10"
+pyyaml = "^6.0.2"
+structlog = "^24.4"
+playwright = "^1.49"
+pytest = "^8.3"
+allure-pytest = "^2.13"
+fastapi = "^0.115"
+uvicorn = { version = "^0.32", extras = ["standard"] }
+langgraph = "^0.2"
+anthropic = "^0.40"
+httpx = "^0.28"
+mcp = "^1.2"
+prometheus-client = "^0.21"
+opentelemetry-api = "^1.28"
+opentelemetry-sdk = "^1.28"
+opentelemetry-exporter-otlp = "^1.28"
+psycopg = { version = "^3.2", extras = ["binary"], optional = true }
+confluent-kafka = { version = "^2.6", optional = true }
+
+[tool.poetry.extras]
+postgres = ["psycopg"]
+kafka = ["confluent-kafka"]
+
+[tool.poetry.group.embeddings]
+optional = true
+
+[tool.poetry.group.embeddings.dependencies]
+sentence-transformers = "^3.3"
+faiss-cpu = "^1.9"
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.8"
+mypy = "^1.13"
+pytest-cov = "^6.0"
+pre-commit = "^4.0"
+types-PyYAML = "^6.0.12"
+
+[tool.sentinel]
+github_owner = "gokulkrishnan99"
+repo_name = "sentinel-ai-qa"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "benchmarks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+packages = ["sentinel"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["allure", "allure.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -q"
+markers = [
+    "smoke: Always-included core smoke tests",
+    "e2e: End-to-end Playwright browser tests",
+    "benchmark: Fault-injection evaluation suite",
+]
+
+[tool.coverage.run]
+source = ["src/sentinel"]
+branch = true
+omit = ["*/__init__.py"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
+[build-system]
+requires = ["poetry-core>=1.9.0"]
+build-backend = "poetry.core.masonry.api"

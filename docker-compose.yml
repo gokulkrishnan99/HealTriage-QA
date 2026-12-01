@@ -1,0 +1,22 @@
+name: sentinel-ai-qa
+
+services:
+  test-runner:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-mock}
+      SENTINEL_APP_PROFILE: ${SENTINEL_APP_PROFILE:-apps/saucedemo.yaml}
+      SENTINEL_HEAL_CONFIDENCE_THRESHOLD: ${SENTINEL_HEAL_CONFIDENCE_THRESHOLD:-0.85}
+      SENTINEL_HEAL_MODE: ${SENTINEL_HEAL_MODE:-suggest_patch}
+      SENTINEL_REDACT_PII: ${SENTINEL_REDACT_PII:-true}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./allure-results:/app/allure-results
+      - ./test-results:/app/test-results
+      - ./data:/app/data
+
+# Phase 5 additions:
+# - prometheus, grafana (provisioned JSON dashboards), otel-collector (traces only)
+# - optional profile `kafka`: redpanda + order-event demo producer/consumer

@@ -1,0 +1,48 @@
+name: saucedemo
+base_url: https://www.saucedemo.com
+
+auth:
+  username_env: SAUCEDEMO_STANDARD_USER
+  password_env: SAUCEDEMO_STANDARD_PASSWORD
+  default_username: standard_user
+  locked_username: locked_out_user
+  problem_username: problem_user
+
+routes:
+  login: /
+  inventory: /inventory.html
+  cart: /cart.html
+  checkout_step_one: /checkout-step-one.html
+  checkout_step_two: /checkout-step-two.html
+  checkout_complete: /checkout-complete.html
+
+smoke_tests:
+  - tests/e2e/test_login.py::test_standard_user_login
+  - tests/e2e/test_checkout.py::test_complete_checkout_smoke
+
+healing:
+  confidence_threshold: 0.85
+  mode: suggest_patch
+  locator_priority:
+    - role
+    - label
+    - text
+    - testid
+    - css
+
+chaos_mutator:
+  enabled_mutations:
+    - id_rename
+    - class_change
+    - attribute_removal
+    - text_change
+    - element_moved
+    - wrapper_added
+    - tag_replaced
+
+redaction:
+  patterns:
+    - "secret_sauce"
+    - "Bearer\\s+[A-Za-z0-9._-]+"
+    - "sk-ant-[A-Za-z0-9_-]+"
+    - "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"

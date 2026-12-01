@@ -1,0 +1,89 @@
+name: CI Baseline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  quality:
+    name: Lint, Type-Check & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pip install "poetry>=1.8,<2.2"
+
+      - name: Install dependencies
+        run: poetry install
+
+      - name: Ruff lint & format check
+        run: |
+          poetry run ruff check src tests benchmarks
+          poetry run ruff format --check src tests benchmarks
+
+      - name: Strict mypy type check
+        run: poetry run mypy src
+
+      - name: Pytest unit suite (coverage >= 80%)
+        run: poetry run pytest tests/unit --cov=src/sentinel --cov-report=term-missing
+
+  e2e:
+    name: Playwright E2E & Allure Report
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pip install "poetry>=1.8,<2.2"
+
+      - name: Install dependencies & Chromium
+        run: |
+          poetry install
+          poetry run playwright install chromium --with-deps
+
+      - name: Run Playwright E2E suite
+        env:
+          SENTINEL_LLM_PROVIDER: mock
+        run: poetry run pytest tests/e2e --alluredir=allure-results
+
+      - name: Upload Allure raw results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results
+
+      - name: Generate Allure HTML report
+        if: always()
+        uses: simple-elf/allure-report-action@v1.9
+        with:
+          allure_results: allure-results
+          allure_history: allure-history
+          keep_reports: 10
+
+      - name: Publish Allure report to GitHub Pages
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: allure-history
+          commit_message: "Publish Allure report (${{ github.repository_owner }}/${{ github.event.repository.name }})"
