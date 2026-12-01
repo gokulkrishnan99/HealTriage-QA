@@ -136,11 +136,20 @@
           "refId": "D",
           "expr": "sentinel_tests_total",
           "legendFormat": "cases={{split}}"
-        },
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Risk-Based Test Selection (Time Saved %, Recall, Escape Rate, APFD — Real Replay)",
+      "gridPos": { "x": 0, "y": 18, "w": 24, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
         {
-          "refId": "E",
+          "refId": "A",
           "expr": "sentinel_risk_score_trend",
-          "legendFormat": "risk={{scope}}"
+          "legendFormat": "{{scope}}"
         }
       ]
     }

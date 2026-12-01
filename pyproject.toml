@@ -35,6 +35,9 @@ confluent-kafka = { version = "^2.6", optional = true }
 postgres = ["psycopg"]
 kafka = ["confluent-kafka"]
 
+[tool.poetry.scripts]
+sentinel = "sentinel.cli:main"
+
 [tool.poetry.group.embeddings]
 optional = true
 

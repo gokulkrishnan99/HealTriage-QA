@@ -154,7 +154,7 @@ def collect_metrics_registry(
     )
     g_risk_trend = Gauge(
         "sentinel_risk_score_trend",
-        "Placeholder risk selection score trend until Phase 6 replay integration",
+        "Measured Risk Selection metrics (time_saved_pct, escape_rate, recall, apfd)",
         ["scope"],
         registry=registry,
     )
@@ -213,9 +213,7 @@ def collect_metrics_registry(
             g_llm_tokens.labels(model=model_name, direction="in").set(float(t_in))
             g_llm_tokens.labels(model=model_name, direction="out").set(float(t_out))
 
-    # Placeholder gauge until Phase 6 populates Risk Selection metrics
-    g_risk_trend.labels(scope="phase6_placeholder").set(0.0)
-
+    risk_scopes: dict[str, float] = {}
     heal_totals: dict[str, int] = {k: 0 for k in _ALLOWED_OUTCOMES}
     split_totals: dict[str, int] = {"dev": 0, "held_out": 0}
     has_benchmark_rows = False
@@ -285,6 +283,16 @@ def collect_metrics_registry(
                             )
                         if not parsed_sum.get("split_composition") and tot_cases > 0:
                             split_totals["all"] = max(split_totals.get("all", 0), tot_cases)
+                        if parsed_sum.get("risk_time_saved_pct") is not None and (
+                            b_label in {"risk_agent", "rules_llm"} or not risk_scopes
+                        ):
+                            risk_scopes["time_saved_pct"] = float(parsed_sum["risk_time_saved_pct"])
+                            if parsed_sum.get("risk_escape_rate") is not None:
+                                risk_scopes["escape_rate"] = float(parsed_sum["risk_escape_rate"])
+                            if parsed_sum.get("risk_recall") is not None:
+                                risk_scopes["recall"] = float(parsed_sum["risk_recall"])
+                            if parsed_sum.get("risk_apfd") is not None:
+                                risk_scopes["apfd"] = float(parsed_sum["risk_apfd"])
                     except (ValueError, TypeError):
                         pass
 
@@ -308,6 +316,12 @@ def collect_metrics_registry(
 
     for split_key, split_cnt in split_totals.items():
         g_tests_total.labels(split=split_key).set(float(split_cnt))
+
+    if risk_scopes:
+        for scope_key, val in risk_scopes.items():
+            g_risk_trend.labels(scope=sanitize_metric_label(scope_key)).set(val)
+    else:
+        g_risk_trend.labels(scope="not_yet_measured").set(0.0)
 
     if not has_benchmark_rows:
         g_heal_rate.labels(baseline="none").set(0.0)

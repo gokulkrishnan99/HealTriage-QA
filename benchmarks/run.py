@@ -15,6 +15,7 @@ from benchmarks.baselines.healing_baselines import (
     run_paired_live_and_replay_healing,
 )
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
+from benchmarks.baselines.risk_baselines import run_all_phase6_risk_baselines
 from benchmarks.baselines.triage_baselines import (
     build_triage_mock_adapter,
     run_kafka_event_triage_slice,
@@ -27,6 +28,7 @@ from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.report import (
     render_healing_calibration_table,
     render_healing_slices_markdown,
+    render_risk_comparison_table,
     render_threshold_sweep_table,
     update_readme_results,
 )
@@ -108,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
             "healing-hard-decoys",
             "triage",
             "triage-kafka",
+            "risk",
         ],
         help="Baseline group to execute (default: all)",
     )
@@ -196,6 +199,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         heal_results = {}
 
+    if args.baseline in {"all", "risk"}:
+        risk_results, risk_extra = run_all_phase6_risk_baselines(REPO_ROOT)
+        for _rkey, rsum in risk_results.items():
+            store.save(rsum)
+        print(render_risk_comparison_table(risk_results, risk_extra))
+    else:
+        risk_results = {}
+
     if args.baseline in {"all", "triage"}:
         triage_cases = get_triage_benchmark_cases()
 
@@ -243,6 +254,18 @@ def main(argv: list[str] | None = None) -> int:
                         "slice_by_page": h.slice_by_page,
                         "decoy_slice": h.decoy_slice,
                         "split_composition": h.split_composition,
+                    }
+                )
+            if "risk_agent:deterministic" in risk_results:
+                rk = risk_results["risk_agent:deterministic"]
+                rules_llm_triage = rules_llm_triage.model_copy(
+                    update={
+                        "risk_time_saved_pct": rk.risk_time_saved_pct,
+                        "risk_escape_rate": rk.risk_escape_rate,
+                        "risk_recall": rk.risk_recall,
+                        "risk_apfd": rk.risk_apfd,
+                        "risk_escape_count": rk.risk_escape_count,
+                        "risk_total_failing": rk.risk_total_failing,
                     }
                 )
             store.save(rules_llm_triage)

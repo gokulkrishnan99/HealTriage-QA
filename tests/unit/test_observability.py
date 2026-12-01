@@ -117,6 +117,10 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
             ],
             avg_latency_ms=97.0,
             avg_cost_usd=0.0,
+            risk_time_saved_pct=68.5,
+            risk_escape_rate=0.04,
+            risk_recall=0.96,
+            risk_apfd=0.91,
         )
     )
 
@@ -134,10 +138,15 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
 
     assert 'sentinel_heal_success_rate{baseline="rules_llm_mock"} 0.867' in body
     assert "sentinel_test_debt_pending_reviews 1.0" in body
-    # Strict label hygiene: no selectors, URLs, or PII anywhere in /metrics output
+    assert 'sentinel_risk_score_trend{scope="time_saved_pct"} 68.5' in body
+    assert 'sentinel_risk_score_trend{scope="escape_rate"} 0.04' in body
+    assert 'sentinel_risk_score_trend{scope="apfd"} 0.91' in body
+    # Strict label hygiene: no selectors, URLs, file paths, test node IDs, or PII in /metrics
     assert "alice@example.com" not in body
     assert "#login-button" not in body
     assert "[data-test=" not in body
+    assert "tests/e2e/" not in body
+    assert ".py" not in body
 
     decisions = _call_route(app, "/decisions", limit=50)
     assert len(decisions) == 1

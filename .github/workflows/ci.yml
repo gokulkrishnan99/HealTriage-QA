@@ -46,6 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -60,10 +62,20 @@ jobs:
           poetry install
           poetry run playwright install chromium --with-deps
 
-      - name: Run Playwright E2E suite
+      - name: Risk-based test selection (PRs)
+        if: github.event_name == 'pull_request'
+        run: |
+          poetry run sentinel select --diff origin/main...HEAD --budget 40 --output selected_tests.txt
+
+      - name: Run Playwright E2E suite (PR selected vs. full suite on main)
         env:
           SENTINEL_LLM_PROVIDER: mock
-        run: poetry run pytest tests/e2e --alluredir=allure-results
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -s selected_tests.txt ]; then
+            xargs -a selected_tests.txt poetry run pytest --alluredir=allure-results
+          else
+            poetry run pytest tests/e2e --alluredir=allure-results
+          fi
 
       - name: Upload Allure raw results
         if: always()

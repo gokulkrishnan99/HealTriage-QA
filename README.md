@@ -18,13 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 5.38 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 95.88 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 94.90 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.18 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | not yet measured | 0.27 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 99.45 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 87.84 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 3.37 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 80.17 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 78.06 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.12 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.21 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 78.69 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 70.19 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -115,6 +115,23 @@
   - **`9/10` easy by construction via deterministic rules:** `event:order.confirmed` rule fired `BACKEND` on all `8/8` `MISSING` (3), `LATE` (3), and `ERROR`/malformed (2) envelopes (`triage_kafka_rules_only`: `10/10`, ECE `0.1650`); `stacktrace` locator rule fired on `1/10`; only `1/10` (`kfk_ok_assert_02` weak `AssertionError`) routed to Mock LLM (`triage_kafka_rules_llm:mock`: `10/10`, LLM route `10.0%`, ECE `0.1390`).
 - **Docker Compose & Kafka Profile Status (`NOT RUNTIME-VERIFIED`):** `docker-compose.yml` wires `sentinel-api`, `prometheus`, `grafana`, plus optional `profiles: ["kafka"]` (`redpanda` + `order-event-demo`). Because neither Docker nor `promtool` is installed on this host, **Docker Compose container startup, live Prometheus scraping, Grafana rendering, and live Redpanda broker messaging remain `NOT RUNTIME-VERIFIED`** locally.
 
+### Phase 6: Risk-Based Test Selection & Causal Replay (`c037`–`c064`, `108` Tests, `64` Commits)
+
+- **Real Executed Offline Ground Truth ([ADR-010](docs/design-decisions/ADR-010-risk-based-test-selection.md)):** Because SauceDemo has no upstream source repo to diff, change-sets (`c001`–`c064`) modify concrete repo artifacts (page fixtures mutated via Chaos DOM Mutator, page objects, `apps/saucedemo.yaml`, `sanitizer.py`, `triage.py`) and **actually execute all `108` parameterized checks** per commit (`is_simulated=False`), with `6` independent seeded flaky tests (`0.25–0.32` flip probability) to test noise filtering.
+- **Strict Chronological Causality:** Weights fit strictly on earlier dev commits (`c001`–`c036`); later held-out commits (`c037`–`c064`, `28` commits, `125` real failures) score each commit `t` strictly from history `< t` (causal non-leakage tested in [test_risk_selection.py](tests/unit/test_risk_selection.py)). All safety nets—always-smoke, cold-start full run, periodic full run, and low-confidence full run—are deterministic; optional LLM output is restricted strictly to prose narrative.
+
+| Baseline (Budget = 32/108 Held-Out) | Avg Selected / 108 | Time Saved % | Recall (95% Wilson CI) | Escape Rate & Count (95% Wilson CI) | APFD |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Run All (Full Suite Upper Bound)** | 108/108 | 0.0% | 100.0% (`[97.0%, 100.0%]`) | **0.0%** (`0/125`, `[0.0%, 3.0%]`) | 0.2504 |
+| **Random Selection (20-seed mean)** | 32/108 | 70.3% | 29.5% (`[22.3%, 38.1%]`) | **70.5%** (`88/125`, `[61.9%, 77.7%]`) | 0.4981 |
+| **Smoke-Only** | 8/108 | 94.7% | 5.6% (`[2.7%, 11.1%]`) | **94.4%** (`118/125`, `[88.9%, 97.3%]`) | 0.2504 |
+| **Path Heuristic (Static Map + Smoke)** | 32/108 | 71.5% | 36.0% (`[28.1%, 44.7%]`) | **64.0%** (`80/125`, `[55.3%, 71.9%]`) | 0.5154 |
+| **Recently-Failed-First (+ Smoke)** | 32/108 | 70.7% | 72.8% (`[64.4%, 79.8%]`) | **27.2%** (`34/125`, `[20.2%, 35.6%]`) | 0.7726 |
+| **Sentinel Risk Agent (Causal + Flaky Filter)** | **32.0/108** | **73.1%** | **97.6%** (`[93.2%, 99.2%]`) | **2.4%** (`3/125`, `[0.8%, 6.8%]`) | **0.9612** |
+
+- **Escape-Rate & Heuristic Comparison:** At a 32-test budget (~73.1% runtime reduction), Sentinel Risk Agent reduced escapes from **`64.0%` (`80/125`)** on static path mapping and **`27.2%` (`34/125`)** on recently-failed-first down to **`2.4%` (`3/125`, 95% CI `[0.8%, 6.8%]`)**, reaching **`0.9612` APFD**—while still leaving **3 escaped defects** at 30% capacity (hence mandatory periodic and low-confidence full-suite safety nets).
+- **CLI & PR Workflow (`NOT RUN ON GITHUB`):** `sentinel select --diff <range> --budget <N or Xm/Xs>` writes a pytest node-ID list and is wired into [ci.yml](.github/workflows/ci.yml) for `pull_request` runs; [ci.yml](.github/workflows/ci.yml) has been validated statically and is **`NOT RUN ON GITHUB`**.
+
 ---
 
 ## 3. Architecture
@@ -187,7 +204,7 @@ AI cannot safely replace deterministic assertions or understand full product red
 | **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Complete |
 | **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Complete |
 | **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report + Kafka profile | Complete |
-| **6** | Risk-Based Test Selection Agent + replay benchmark | Pending |
+| **6** | Risk-Based Test Selection Agent + 64-commit replay benchmark + CLI + Grafana wiring | Complete |
 | **7** | Test Generation + Review Agent + mutation check + PR automation | Pending |
 | **8** | `sentinel-mcp` server + ask-the-run CLI + feedback loop + weekly report | Pending |
 | **9** | Final README metrics, 30s GIF, 90s demo script, release `v0.1.0` | Pending |

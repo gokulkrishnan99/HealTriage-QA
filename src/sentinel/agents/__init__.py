@@ -18,6 +18,18 @@ from sentinel.agents.kafka_plugin import (
     KafkaMessageEnvelope,
     KafkaOrderEvent,
 )
+from sentinel.agents.risk_selection import (
+    RiskSelectionAgent,
+    RiskSelectionRequest,
+    RiskSelectionResult,
+    RiskTestMetadata,
+    RiskWeights,
+    SelectedTest,
+    TestHistoryRecord,
+    compute_flip_rate,
+    fit_risk_weights,
+    write_selected_tests_file,
+)
 from sentinel.agents.triage import (
     FailureTriageAgent,
     LLMTriageOutput,
@@ -40,8 +52,18 @@ __all__ = [
     "LLMTriageOutput",
     "LocatorHealingAgent",
     "RankingMode",
+    "RiskSelectionAgent",
+    "RiskSelectionRequest",
+    "RiskSelectionResult",
+    "RiskTestMetadata",
+    "RiskWeights",
     "RuleEvaluation",
     "RulesTriageClassifier",
+    "SelectedTest",
     "SimulatedEventEvidenceProvider",
+    "TestHistoryRecord",
     "TriageInput",
+    "compute_flip_rate",
+    "fit_risk_weights",
+    "write_selected_tests_file",
 ]

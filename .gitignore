@@ -33,6 +33,7 @@ data/*.faiss
 data/*.pkl
 data/*.html
 data/*.jsonl
+data/*.txt
 .env
 .env.local
 *.key

@@ -235,6 +235,50 @@ def render_healing_slices_markdown(summary: BaselineSummary) -> str:
     return "\n".join(lines)
 
 
+def render_risk_comparison_table(
+    risk_results: Mapping[str, BaselineSummary],
+    extra_stats: Mapping[str, Mapping[str, object]],
+) -> str:
+    """Render Phase 6 Risk-Based Test Selection 6-baseline held-out table."""
+    order = (
+        ("risk_run_all:none", "Run All (Full Suite Upper Bound)"),
+        ("risk_random:none", "Random Selection (20-seed mean)"),
+        ("risk_smoke_only:none", "Smoke-Only"),
+        ("risk_path_heuristic:none", "Path Heuristic (Static Map + Smoke)"),
+        ("risk_recently_failed:none", "Recently-Failed-First (+ Smoke)"),
+        ("risk_agent:deterministic", "Sentinel Risk Agent (Causal + Flaky Filter)"),
+    )
+    lines = [
+        "### Phase 6 Risk-Based Test Selection Replay "
+        "(c037-c064, 28 Held-Out Commits, 108 Tests)",
+        "",
+        "| Baseline | Avg Selected / 108 | Time Saved % | Recall (95% CI) | "
+        "Escape Rate & Count (95% CI) | APFD |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for key, label in order:
+        s = risk_results.get(key)
+        st = extra_stats.get(key, {})
+        if s is None:
+            continue
+        avg_sel = st.get("avg_selected", "n/a")
+        rec_ci_raw = st.get("recall_ci", (0.0, 0.0))
+        esc_ci_raw = st.get("escape_ci", (0.0, 0.0))
+        assert isinstance(rec_ci_raw, tuple) and isinstance(esc_ci_raw, tuple)
+        rec_pct = (s.risk_recall or 0.0) * 100.0
+        esc_pct = (s.risk_escape_rate or 0.0) * 100.0
+        esc_cnt = s.risk_escape_count or 0
+        tot_f = s.risk_total_failing or 0
+        apfd_str = f"{s.risk_apfd:.4f}" if s.risk_apfd is not None else "n/a"
+        lines.append(
+            f"| **{label}** | {avg_sel}/108 | {(s.risk_time_saved_pct or 0.0):.1f}% | "
+            f"{rec_pct:.1f}% ([{rec_ci_raw[0] * 100:.1f}%, {rec_ci_raw[1] * 100:.1f}%]) | "
+            f"**{esc_pct:.1f}%** ({esc_cnt}/{tot_f}, "
+            f"[{esc_ci_raw[0] * 100:.1f}%, {esc_ci_raw[1] * 100:.1f}%]) | {apfd_str} |"
+        )
+    return "\n".join(lines)
+
+
 def update_readme_results(readme_path: Path, results: Mapping[str, BaselineSummary]) -> None:
     """Replace the benchmark table between markers in ``readme_path``."""
     content = readme_path.read_text(encoding="utf-8")
