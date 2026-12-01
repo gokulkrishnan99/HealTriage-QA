@@ -50,15 +50,44 @@ class HealingCaseOutcome(BaseModel):
 
     case_id: str = Field(..., min_length=1)
     mutation_type: MutationType
+    page_name: str = ""
+    split: str = "dev"
+    is_decoy: bool = False
+    is_impossible: bool = False
     sanity_valid: bool
     healed: bool
     false_heal: bool
     abstained: bool
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     proposed_locator: str | None = None
+    failed_gates: list[str] = Field(default_factory=list)
     latency_ms: float = Field(default=0.0, ge=0.0)
     cost_usd: float = Field(default=0.0, ge=0.0)
     notes: str = ""
+
+
+class HealingSliceMetrics(BaseModel):
+    """Per-slice healing outcome counts and rates (by mutation type, page, or decoys)."""
+
+    slice_name: str = Field(..., min_length=1)
+    total: int = Field(..., ge=0)
+    healed: int = Field(..., ge=0)
+    abstained: int = Field(..., ge=0)
+    false_healed: int = Field(..., ge=0)
+    heal_rate: float = Field(..., ge=0.0, le=1.0)
+    false_heal_rate: float = Field(..., ge=0.0, le=1.0)
+    abstention_rate: float = Field(..., ge=0.0, le=1.0)
+
+
+class SplitComposition(BaseModel):
+    """Breakdown of dataset composition per split (dev vs held_out)."""
+
+    split: str = Field(..., min_length=1)
+    total: int = Field(..., ge=0)
+    standard_mutations: int = Field(..., ge=0)
+    decoy_cases: int = Field(..., ge=0)
+    impossible_cases: int = Field(..., ge=0)
+    impossible_pct: float = Field(..., ge=0.0, le=100.0)
 
 
 class ThresholdSweepPoint(BaseModel):
@@ -138,6 +167,13 @@ class BaselineSummary(BaseModel):
     triage_dev_metrics: ClassificationMetrics | None = None
     triage_heldout_metrics: ClassificationMetrics | None = None
     calibration_bins: list[CalibrationBin] = Field(default_factory=list)
+    heal_ece: float | None = Field(default=None, ge=0.0, le=1.0)
+    heal_calibration_bins: list[CalibrationBin] = Field(default_factory=list)
+    slice_by_mutation: list[HealingSliceMetrics] = Field(default_factory=list)
+    slice_by_page: list[HealingSliceMetrics] = Field(default_factory=list)
+    decoy_slice: HealingSliceMetrics | None = None
+    split_composition: list[SplitComposition] = Field(default_factory=list)
+    gate_rejection_counts: dict[str, int] = Field(default_factory=dict)
     risk_time_saved_pct: float | None = Field(default=None, ge=0.0, le=100.0)
     risk_escape_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     threshold_sweep: list[ThresholdSweepPoint] = Field(default_factory=list)

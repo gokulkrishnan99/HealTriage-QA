@@ -17,10 +17,15 @@ from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.metrics import (
     compute_calibration_ece,
     compute_classification_metrics,
+    compute_healing_ece,
     compute_healing_metrics,
+    compute_healing_slices,
+    compute_split_composition,
     compute_threshold_sweep,
 )
 from benchmarks.report import (
+    render_healing_calibration_table,
+    render_healing_slices_markdown,
     render_readme_benchmark_table,
     render_threshold_sweep_table,
     update_readme_results,
@@ -220,3 +225,70 @@ def test_full_healing_dataset_invariants() -> None:
 
     for mtype in MutationType:
         assert sum(1 for c in cases if c.mutation_type == mtype and not c.is_impossible) >= 10
+
+    split_comp = compute_split_composition(cases)
+    assert len(split_comp) == 2
+    dev_comp = next(s for s in split_comp if s.split == "dev")
+    held_comp = next(s for s in split_comp if s.split == "held_out")
+    assert dev_comp.impossible_cases == 4
+    assert held_comp.impossible_cases == 6
+    assert dev_comp.impossible_pct > held_comp.impossible_pct
+
+
+def test_healing_slices_and_calibration_report() -> None:
+    outcomes = [
+        HealingCaseOutcome(
+            case_id="o1",
+            mutation_type=MutationType.ID_RENAME,
+            page_name="login",
+            split="dev",
+            is_decoy=True,
+            sanity_valid=True,
+            healed=True,
+            false_heal=False,
+            abstained=False,
+            confidence=0.92,
+            latency_ms=10.0,
+        ),
+        HealingCaseOutcome(
+            case_id="o2",
+            mutation_type=MutationType.CLASS_CHANGE,
+            page_name="inventory",
+            split="held_out",
+            is_decoy=False,
+            sanity_valid=True,
+            healed=False,
+            false_heal=False,
+            abstained=True,
+            confidence=0.40,
+            latency_ms=12.0,
+        ),
+    ]
+    by_mut, by_page, decoy = compute_healing_slices(outcomes)
+    assert len(by_mut) == 2
+    assert len(by_page) == 2
+    assert decoy is not None and decoy.total == 1 and decoy.healed == 1
+
+    ece, bins = compute_healing_ece(outcomes)
+    assert 0.0 <= ece <= 1.0
+    assert len(bins) == 2
+
+    summary = BaselineSummary(
+        run_id="r-slice",
+        baseline_name="rules_llm",
+        provider="mock",
+        total_cases=2,
+        valid_sanity_cases=2,
+        heal_ece=ece,
+        heal_calibration_bins=bins,
+        slice_by_mutation=by_mut,
+        slice_by_page=by_page,
+        decoy_slice=decoy,
+        avg_latency_ms=11.0,
+        avg_cost_usd=0.0,
+        outcomes=outcomes,
+    )
+    cal_md = render_healing_calibration_table(summary)
+    assert "Healing Confidence Calibration" in cal_md
+    slices_md = render_healing_slices_markdown(summary)
+    assert "decoy_subset" in slices_md

@@ -10,10 +10,17 @@ from typing import Literal
 
 from playwright.sync_api import Page, Route, sync_playwright
 
-from benchmarks.metrics import compute_healing_metrics, compute_threshold_sweep
+from benchmarks.metrics import (
+    compute_healing_ece,
+    compute_healing_metrics,
+    compute_healing_slices,
+    compute_split_composition,
+    compute_threshold_sweep,
+)
 from benchmarks.schemas import BaselineSummary, HealingBenchmarkCase, HealingCaseOutcome
 from sentinel.agents import HealRequest, LocatorHealingAgent, RankingMode
 from sentinel.agents.healing import (
+    DOMCandidate,
     _fingerprint_to_text,
     extract_dom_candidates,
     score_dom_similarity,
@@ -23,6 +30,7 @@ from sentinel.engine.chaos_mutator import (
     ChaosDOMMutator,
     MutationSpec,
     inject_decoy_into_html,
+    mutate_live_page,
     remove_element_from_html,
     verify_mutation_sanity,
 )
@@ -35,7 +43,7 @@ from sentinel.llm import (
     compute_prompt_hash,
 )
 from sentinel.llm.prompts import load_prompt
-from sentinel.models import DecisionAction, ElementFingerprint
+from sentinel.models import MANDATORY_HEAL_GATES, DecisionAction, ElementFingerprint, MutationType
 from sentinel.validation import ActionSpec, DOMSanitizer, LocatorValidationGate
 
 
@@ -111,6 +119,53 @@ def _serve_single_html(page: Page, url: str, html_body: str) -> None:
     page.goto(url, wait_until="domcontentloaded")
 
 
+def _is_visible_enabled_interactive(cand: DOMCandidate) -> bool:
+    """Return True if candidate represents a real, visible, enabled interactive element."""
+    if cand.tag not in {"button", "input", "a", "select", "textarea"}:
+        return False
+    if "disabled" in cand.attributes:
+        return False
+    return cand.attributes.get("type", "").lower() != "hidden"
+
+
+def _select_plausible_wrong_index(
+    cands: Sequence[DOMCandidate],
+    *,
+    top_idx: int,
+    top_indices: Sequence[int],
+    case: HealingBenchmarkCase,
+) -> int:
+    """Choose a real, visible, enabled WRONG element on the page (decoy preferred)."""
+    # 1. Prefer an explicitly injected decoy button on decoy cases
+    for idx, cand in enumerate(cands):
+        cid = cand.attributes.get("id", "")
+        if cid.startswith("decoy-btn-") and _is_visible_enabled_interactive(cand):
+            return idx
+
+    # 2. Prefer another real visible/enabled interactive element of the SAME tag/role if possible
+    top_loc = cands[top_idx].synthesized_locator
+    top_tag = cands[top_idx].tag
+    for idx, cand in enumerate(cands):
+        if (
+            idx != top_idx
+            and cand.tag == top_tag
+            and cand.synthesized_locator != top_loc
+            and _is_visible_enabled_interactive(cand)
+        ):
+            return idx
+
+    # 3. Any other real visible/enabled interactive element in top candidates or full DOM
+    for idx in [*top_indices, *range(len(cands))]:
+        cand = cands[idx]
+        if (
+            idx != top_idx
+            and cand.synthesized_locator != top_loc
+            and _is_visible_enabled_interactive(cand)
+        ):
+            return idx
+    return top_indices[-1] if len(top_indices) > 1 else top_idx
+
+
 def _build_heal_mock_adapter(
     cases: Sequence[HealingBenchmarkCase],
     pages_dir: Path,
@@ -168,11 +223,14 @@ def _build_heal_mock_adapter(
         key = compute_prompt_hash(template.version, user_p, sys_p)
 
         # In CORRECT mode, confirm rank-1 candidate with calibrated confidence;
-        # in WRONG mode, pick a non-top candidate (or decoy) with high confidence 0.99
-        # to prove whether the 6-point validation gate catches bad LLM outputs!
+        # in WRONG mode, pick a non-top candidate;
+        # in PLAUSIBLE_WRONG mode, pick a real, visible, enabled WRONG element (decoy preferred).
         wrong_idx = top_indices[-1] if len(top_indices) > 1 else top_idx
         if len(top_indices) > 1 and wrong_idx == top_idx:
             wrong_idx = top_indices[1]
+        plausible_wrong_idx = _select_plausible_wrong_index(
+            cands, top_idx=top_idx, top_indices=top_indices, case=case
+        )
 
         mock.register_fixture(
             MockFixtureEntry(
@@ -189,6 +247,14 @@ def _build_heal_mock_adapter(
                     "selected_index": wrong_idx,
                     "confidence": 0.99,
                     "rationale": f"Simulated wrong LLM suggestion index={wrong_idx}.",
+                },
+                plausible_wrong_response={
+                    "selected_index": plausible_wrong_idx,
+                    "confidence": 0.99,
+                    "rationale": (
+                        f"Simulated plausible-wrong real interactive element "
+                        f"{cands[plausible_wrong_idx].synthesized_locator}."
+                    ),
                 },
                 tokens_in=260,
                 tokens_out=48,
@@ -225,6 +291,8 @@ def run_healing_baseline(
     heal_then_action_ok = 0
     wrong_caught = 0
     wrong_leaked = 0
+    gate_rejection_counts: dict[str, int] = {gate_name: 0 for gate_name in MANDATORY_HEAL_GATES}
+    gate_rejection_counts["pre_gate_abstain"] = 0
 
     with (
         tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir,
@@ -313,12 +381,31 @@ def run_healing_baseline(
                 }
                 healed = False
                 false_heal = False
+                failed_gates = [
+                    chk.name
+                    for chk in decision.validation_gate.checks
+                    if not chk.passed and chk.detail != "Abstained before gate"
+                ]
 
                 if abstained:
                     if case.is_impossible:
                         impossible_abstained += 1
                     if is_wrong_llm_test and not case.is_impossible:
                         wrong_caught += 1
+                        pre_gate = any(
+                            chk.detail == "Abstained before gate"
+                            for chk in decision.validation_gate.checks
+                        )
+                        if pre_gate or not failed_gates:
+                            gate_rejection_counts["pre_gate_abstain"] += 1
+                        else:
+                            first_gate = next(
+                                (g for g in MANDATORY_HEAL_GATES if g in failed_gates),
+                                failed_gates[0],
+                            )
+                            gate_rejection_counts[first_gate] = (
+                                gate_rejection_counts.get(first_gate, 0) + 1
+                            )
                 elif decision.new_locator is not None:
                     if case.is_impossible:
                         false_heal = True
@@ -339,12 +426,17 @@ def run_healing_baseline(
                 outcome = HealingCaseOutcome(
                     case_id=case.case_id,
                     mutation_type=case.mutation_type,
+                    page_name=case.page_name,
+                    split=case.split,
+                    is_decoy=case.is_decoy,
+                    is_impossible=case.is_impossible,
                     sanity_valid=sanity_valid,
                     healed=healed,
                     false_heal=false_heal,
                     abstained=abstained,
                     confidence=decision.confidence,
                     proposed_locator=decision.new_locator,
+                    failed_gates=failed_gates,
                     latency_ms=decision.explainability.latency_ms,
                     cost_usd=decision.explainability.cost_usd,
                     notes=sanity_detail,
@@ -362,6 +454,9 @@ def run_healing_baseline(
     dev_agg = compute_healing_metrics(dev_outcomes) if dev_outcomes else None
     held_agg = compute_healing_metrics(held_outcomes) if held_outcomes else None
     sweep = compute_threshold_sweep(outcomes)
+    by_mut, by_page, decoy_slice = compute_healing_slices(outcomes)
+    split_comp = compute_split_composition(selected_cases)
+    heal_ece, heal_bins = compute_healing_ece(outcomes)
 
     return BaselineSummary(
         run_id=f"{baseline_name}-{uuid.uuid4().hex[:8]}",
@@ -381,6 +476,13 @@ def run_healing_baseline(
         heal_heldout_false_heal_rate=float(held_agg["false_heal_rate"]) if held_agg else None,
         wrong_llm_caught=wrong_caught,
         wrong_llm_leaked=wrong_leaked,
+        gate_rejection_counts=gate_rejection_counts if is_wrong_llm_test else {},
+        heal_ece=heal_ece,
+        heal_calibration_bins=heal_bins,
+        slice_by_mutation=by_mut,
+        slice_by_page=by_page,
+        decoy_slice=decoy_slice,
+        split_composition=split_comp,
         execution_mode="offline_html_replay",
         avg_latency_ms=float(agg["avg_latency_ms"]),
         avg_cost_usd=float(agg["avg_cost_usd"]),
@@ -396,7 +498,7 @@ def run_all_phase4_healing_baselines(
     prompts_dir: Path,
     confidence_threshold: float = 0.85,
 ) -> dict[str, BaselineSummary]:
-    """Run all healing ablations (DOM-only, Embeddings-only, Full+Mock, Wrong-Mock)."""
+    """Run all healing ablations (DOM-only, Embeddings-only, Full+Mock, Wrong/Plausible)."""
     results: dict[str, BaselineSummary] = {}
 
     results["dom_similarity_only:none"] = run_healing_baseline(
@@ -447,4 +549,435 @@ def run_all_phase4_healing_baselines(
         confidence_threshold=confidence_threshold,
         is_wrong_llm_test=True,
     )
+
+    plausible_wrong_mock = _build_heal_mock_adapter(
+        cases, pages_dir, prompts_dir, behavior=MockBehavior.PLAUSIBLE_WRONG
+    )
+    results["rules_llm_plausible_wrong:mock_plausible_wrong"] = run_healing_baseline(
+        cases,
+        pages_dir=pages_dir,
+        prompts_dir=prompts_dir,
+        baseline_name="rules_llm_plausible_wrong",
+        provider="mock_plausible_wrong",
+        ranking_mode=RankingMode.FULL_PIPELINE,
+        llm=plausible_wrong_mock,
+        confidence_threshold=confidence_threshold,
+        is_wrong_llm_test=True,
+    )
     return results
+
+
+_LIVE_SUBSET_SPECS: tuple[tuple[str, str, MutationType, str, str, int, dict[str, str]], ...] = (
+    # (case_id, page_name, mtype, target_sel, orig_loc, seed, extra)
+    (
+        "live_id_01",
+        "login",
+        MutationType.ID_RENAME,
+        "#login-button",
+        "#login-button",
+        9001,
+        {
+            "action": "click",
+            "post_sel": '[data-test="error"]',
+            "post_text": "Username is required",
+        },
+    ),
+    (
+        "live_id_02",
+        "inventory",
+        MutationType.ID_RENAME,
+        "#add-to-cart-sauce-labs-backpack",
+        "#add-to-cart-sauce-labs-backpack",
+        9002,
+        {
+            "action": "click",
+            "post_sel": ".shopping_cart_badge",
+            "post_text": "1",
+        },
+    ),
+    (
+        "live_cls_01",
+        "login",
+        MutationType.CLASS_CHANGE,
+        "#login-button",
+        "input.submit-button",
+        9003,
+        {
+            "action": "click",
+            "post_sel": '[data-test="error"]',
+            "post_text": "Username is required",
+        },
+    ),
+    (
+        "live_cls_02",
+        "inventory",
+        MutationType.CLASS_CHANGE,
+        "a.shopping_cart_link",
+        "a.shopping_cart_link",
+        9004,
+        {
+            "action": "click",
+            "post_sel": "#checkout",
+            "post_text": "Checkout",
+        },
+    ),
+    (
+        "live_attr_01",
+        "login",
+        MutationType.ATTRIBUTE_REMOVAL,
+        'input[data-test="username"]',
+        '[data-test="username"]',
+        9005,
+        {
+            "attr": "data-test",
+            "action": "fill",
+            "val": "standard_user",
+            "post_sel": "#user-name",
+        },
+    ),
+    (
+        "live_attr_02",
+        "inventory",
+        MutationType.ATTRIBUTE_REMOVAL,
+        'select[data-test="product-sort-container"]',
+        '[data-test="product-sort-container"]',
+        9006,
+        {
+            "attr": "data-test",
+            "action": "select_option",
+            "val": "lohi",
+            "post_sel": ".inventory_item_price",
+            "post_text": "$7.99",
+        },
+    ),
+    (
+        "live_text_01",
+        "cart",
+        MutationType.TEXT_CHANGE,
+        "#checkout",
+        "button:has-text('Checkout')",
+        9007,
+        {
+            "rep_text": "Proceed Now",
+            "action": "click",
+            "post_sel": "#first-name",
+        },
+    ),
+    (
+        "live_text_02",
+        "inventory",
+        MutationType.TEXT_CHANGE,
+        "#react-burger-menu-btn",
+        "button:has-text('Open Menu')",
+        9008,
+        {
+            "rep_text": "MenuNav",
+            "action": "click",
+            "post_sel": "#logout_sidebar_link",
+        },
+    ),
+    (
+        "live_moved_01",
+        "cart",
+        MutationType.ELEMENT_MOVED,
+        "#checkout",
+        ".cart_footer > #checkout",
+        9009,
+        {
+            "action": "click",
+            "post_sel": "#first-name",
+        },
+    ),
+    (
+        "live_moved_02",
+        "checkout_step_one",
+        MutationType.ELEMENT_MOVED,
+        "#cancel",
+        ".checkout_buttons > #cancel",
+        9010,
+        {
+            "action": "click",
+            "post_sel": "#checkout",
+        },
+    ),
+    (
+        "live_wrap_01",
+        "checkout_step_one",
+        MutationType.WRAPPER_ADDED,
+        "#continue",
+        ".checkout_buttons > #continue",
+        9011,
+        {
+            "action": "click",
+            "post_sel": '[data-test="error"]',
+            "post_text": "First Name is required",
+        },
+    ),
+    (
+        "live_wrap_02",
+        "cart",
+        MutationType.WRAPPER_ADDED,
+        "#continue-shopping",
+        ".cart_footer > #continue-shopping",
+        9012,
+        {
+            "action": "click",
+            "post_sel": ".inventory_list",
+        },
+    ),
+    (
+        "live_tag_01",
+        "login",
+        MutationType.TAG_REPLACED,
+        "#login-button",
+        "input#login-button",
+        9013,
+        {
+            "rep_tag": "button",
+            "action": "click",
+            "post_sel": '[data-test="error"]',
+            "post_text": "Username is required",
+        },
+    ),
+    (
+        "live_tag_02",
+        "checkout_step_one",
+        MutationType.TAG_REPLACED,
+        "#cancel",
+        "button#cancel",
+        9014,
+        {
+            "rep_tag": "a",
+            "action": "click",
+            "post_sel": "#checkout",
+        },
+    ),
+)
+
+
+def run_live_saucedemo_healing_subset(
+    prompts_dir: Path,
+    *,
+    confidence_threshold: float = 0.85,
+) -> BaselineSummary:
+    """Run 14 live Chaos-mutated healing checks directly against https://www.saucedemo.com."""
+    sanitizer = DOMSanitizer()
+    embedder = HashEmbedder()
+    gate = LocatorValidationGate(action_timeout_ms=3500.0)
+    template = load_prompt(prompts_dir, "heal_v1")
+    outcomes: list[HealingCaseOutcome] = []
+    heal_then_action_ok = 0
+
+    with (
+        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir,
+        sync_playwright() as pw,
+    ):
+        tmp_path = Path(tmp_dir)
+        store = KnowledgeStore(
+            db_path=tmp_path / "live_heal.db",
+            index_path=tmp_path / "live_heal.faiss",
+            embedder=embedder,
+        )
+        browser = pw.chromium.launch(headless=True)
+        verify_context = browser.new_context()
+        verify_page = verify_context.new_page()
+        try:
+            for case_id, page_name, mtype, target_sel, orig_loc, seed, extra in _LIVE_SUBSET_SPECS:
+                context = browser.new_context(viewport={"width": 1280, "height": 800})
+                page = context.new_page()
+                try:
+                    page.goto("https://www.saucedemo.com/", wait_until="domcontentloaded")
+                    if page_name != "login":
+                        page.get_by_placeholder("Username").fill("standard_user")
+                        page.get_by_placeholder("Password").fill("secret_sauce")
+                        page.get_by_role("button", name="Login").click()
+                        page.locator(".inventory_list").wait_for(state="visible", timeout=10_000)
+                    if page_name in {"cart", "checkout_step_one"}:
+                        page.locator("#add-to-cart-sauce-labs-backpack").click()
+                        page.locator("a.shopping_cart_link").click()
+                        page.locator("#checkout").wait_for(state="visible", timeout=10_000)
+                    if page_name == "checkout_step_one":
+                        page.locator("#checkout").click()
+                        page.locator("#first-name").wait_for(state="visible", timeout=10_000)
+
+                    base_html = page.content()
+                    fake_case = HealingBenchmarkCase(
+                        case_id=case_id,
+                        split="held_out",
+                        page_name=page_name,
+                        page_fixture=f"{page_name}.html",
+                        mutation_type=mtype,
+                        target_selector=target_sel,
+                        original_locator=orig_loc,
+                        seed=seed,
+                        target_attribute=extra.get("attr"),
+                        replacement_text=extra.get("rep_text"),
+                        replacement_tag=extra.get("rep_tag"),
+                        intended_action=extra["action"],
+                        action_value=extra.get("val"),
+                        expected_action_state="live",
+                    )
+                    fp = _extract_lkg_fingerprint(base_html, fake_case, sanitizer)
+                    spec = MutationSpec(
+                        mutation_id=case_id,
+                        mutation_type=mtype,
+                        target_selector=target_sel,
+                        original_locator=orig_loc,
+                        seed=seed,
+                        target_attribute=extra.get("attr"),
+                        replacement_text=extra.get("rep_text"),
+                        replacement_tag=extra.get("rep_tag"),
+                    )
+                    gt = mutate_live_page(page, spec)
+                    sanity = verify_mutation_sanity(page, gt)
+                    mutated_html = page.content()
+
+                    # Build hash-keyed MockLLMAdapter entry for the live DOM snapshot
+                    mock = MockLLMAdapter(behavior=MockBehavior.CORRECT)
+                    cands = extract_dom_candidates(mutated_html, sanitizer)
+                    if cands:
+                        dom_s = [score_dom_similarity(fp, c) for c in cands]
+                        emb_s = score_embedding_similarity(fp, cands, embedder)
+                        comb = sorted(
+                            [
+                                (i, round(0.65 * dom_s[i] + 0.35 * emb_s[i], 4))
+                                for i in range(len(cands))
+                            ],
+                            key=lambda x: x[1],
+                            reverse=True,
+                        )
+                        top_idx, top_score = comb[0]
+                        top_idxs = [i for i, _ in comb[:3]]
+                        lines = [
+                            sanitizer.wrap_untrusted(
+                                f"candidate_{idx}",
+                                (
+                                    f"index={idx} locator={cands[idx].synthesized_locator} "
+                                    f"tag={cands[idx].tag} role={cands[idx].role} "
+                                    f"name={cands[idx].accessible_name} "
+                                    f"attrs={cands[idx].attributes}"
+                                ),
+                                max_chars=500,
+                            )
+                            for idx in top_idxs
+                        ]
+                        sys_p, user_p = template.render(
+                            original_locator=orig_loc,
+                            fingerprint_summary=_fingerprint_to_text(fp),
+                            candidates_block="\n".join(lines),
+                        )
+                        mock.register_fixture(
+                            MockFixtureEntry(
+                                key=compute_prompt_hash(template.version, user_p, sys_p),
+                                prompt_version=template.version,
+                                response={
+                                    "selected_index": top_idx,
+                                    "confidence": round(min(0.96, max(0.75, top_score + 0.08)), 4),
+                                    "rationale": f"Live SauceDemo top candidate index={top_idx}.",
+                                },
+                            )
+                        )
+
+                    agent = LocatorHealingAgent(
+                        embedder=embedder,
+                        llm=mock,
+                        knowledge_store=store,
+                        validation_gate=gate,
+                        sanitizer=sanitizer,
+                        prompts_dir=prompts_dir,
+                        ranking_mode=RankingMode.FULL_PIPELINE,
+                        confidence_threshold=confidence_threshold,
+                    )
+                    act: Literal["click", "fill", "select_option", "none"] = (
+                        "fill"
+                        if extra["action"] == "fill"
+                        else ("select_option" if extra["action"] == "select_option" else "click")
+                    )
+                    decision = agent.heal(
+                        HealRequest(
+                            test_id=case_id,
+                            page_name=page_name,
+                            original_locator=orig_loc,
+                            current_dom=mutated_html,
+                            fingerprint=fp,
+                            action_spec=ActionSpec(
+                                action=act,
+                                value=extra.get("val"),
+                                post_action_selector=extra.get("post_sel"),
+                                post_action_expected_text=extra.get("post_text"),
+                            ),
+                        ),
+                        page=page,
+                    )
+
+                    abstained = decision.action in {
+                        DecisionAction.ABSTAIN,
+                        DecisionAction.HUMAN_REVIEW,
+                    }
+                    healed = False
+                    false_heal = False
+                    if not abstained and decision.new_locator is not None:
+                        verify_page.set_content(mutated_html, wait_until="domcontentloaded")
+                        gt_attr = verify_page.locator(decision.new_locator).first.get_attribute(
+                            "data-sentinel-gt"
+                        )
+                        if gt_attr == case_id and decision.validation_gate.passed:
+                            healed = True
+                            heal_then_action_ok += 1
+                        else:
+                            false_heal = True
+
+                    outcomes.append(
+                        HealingCaseOutcome(
+                            case_id=case_id,
+                            mutation_type=mtype,
+                            page_name=page_name,
+                            split="held_out",
+                            sanity_valid=sanity.valid,
+                            healed=healed,
+                            false_heal=false_heal,
+                            abstained=abstained,
+                            confidence=decision.confidence,
+                            proposed_locator=decision.new_locator,
+                            failed_gates=[
+                                c.name
+                                for c in decision.validation_gate.checks
+                                if not c.passed and c.detail != "Abstained before gate"
+                            ],
+                            latency_ms=decision.explainability.latency_ms,
+                            cost_usd=decision.explainability.cost_usd,
+                            notes=sanity.detail,
+                        )
+                    )
+                finally:
+                    context.close()
+        finally:
+            verify_context.close()
+            browser.close()
+
+    agg = compute_healing_metrics(outcomes)
+    by_mut, by_page, decoy_slice = compute_healing_slices(outcomes)
+    heal_ece, heal_bins = compute_healing_ece(outcomes)
+    return BaselineSummary(
+        run_id=f"live_subset-{uuid.uuid4().hex[:8]}",
+        baseline_name="rules_llm_live_subset",
+        provider="mock",
+        total_cases=int(agg["total_cases"]),
+        valid_sanity_cases=int(agg["valid_sanity_cases"]),
+        heal_success_rate=float(agg["heal_success_rate"]),
+        false_heal_rate=float(agg["false_heal_rate"]),
+        abstention_rate=float(agg["abstention_rate"]),
+        heal_then_action_rate=round(heal_then_action_ok / max(1, len(outcomes)), 4),
+        heal_heldout_success_rate=float(agg["heal_success_rate"]),
+        heal_heldout_false_heal_rate=float(agg["false_heal_rate"]),
+        heal_ece=heal_ece,
+        heal_calibration_bins=heal_bins,
+        slice_by_mutation=by_mut,
+        slice_by_page=by_page,
+        decoy_slice=decoy_slice,
+        execution_mode="live_saucedemo",
+        avg_latency_ms=float(agg["avg_latency_ms"]),
+        avg_cost_usd=float(agg["avg_cost_usd"]),
+        threshold_sweep=compute_threshold_sweep(outcomes),
+        outcomes=outcomes,
+    )

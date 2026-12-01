@@ -62,6 +62,11 @@ def test_mock_adapter_fixture_lookup_correct_and_wrong_modes(tmp_path: Path) -> 
                             "confidence": 0.99,
                             "rationale": "Bad target for gate rejection test",
                         },
+                        "plausible_wrong_response": {
+                            "proposed_locator": "#decoy-btn-0",
+                            "confidence": 0.99,
+                            "rationale": "Plausible real decoy target",
+                        },
                         "tokens_in": 110,
                         "tokens_out": 35,
                     }
@@ -80,6 +85,12 @@ def test_mock_adapter_fixture_lookup_correct_and_wrong_modes(tmp_path: Path) -> 
     wrong_adapter = MockLLMAdapter.from_fixture_file(fixture_file, behavior=MockBehavior.WRONG)
     wrong_parsed, _ = wrong_adapter.complete_structured(req, _HealCandidate)
     assert wrong_parsed.proposed_locator == "#wrong-button"
+
+    plausible_adapter = MockLLMAdapter.from_fixture_file(
+        fixture_file, behavior=MockBehavior.PLAUSIBLE_WRONG
+    )
+    plausible_parsed, _ = plausible_adapter.complete_structured(req, _HealCandidate)
+    assert plausible_parsed.proposed_locator == "#decoy-btn-0"
 
 
 def test_mock_adapter_malformed_and_fixture_only_and_wrong_rate() -> None:

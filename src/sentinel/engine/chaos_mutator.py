@@ -557,3 +557,112 @@ def inject_decoy_into_html(html: str, decoy_html: str) -> str:
     if "</body>" in html:
         return html.replace("</body>", f"{decoy_html}\n</body>", 1)
     return html + decoy_html
+
+
+def mutate_live_page(page: Page, spec: MutationSpec) -> MutationGroundTruth:
+    """Apply a single Chaos DOM mutation directly on a live rendered Playwright page."""
+    token = _short_hash(spec.seed, spec.mutation_id, spec.mutation_type.value)
+    result = page.evaluate(
+        """(cfg) => {
+            const el = document.querySelector(cfg.target_selector);
+            if (!el) return null;
+            el.setAttribute('data-sentinel-gt', cfg.mutation_id);
+            const mtype = cfg.mutation_type;
+            let mutatedSelector = `[data-sentinel-gt="${cfg.mutation_id}"]`;
+            let notes = '';
+
+            if (mtype === 'id_rename') {
+                const oldId = el.id || 'elem';
+                const newId = `${oldId}_m${cfg.token}`;
+                el.id = newId;
+                mutatedSelector = `#${newId}`;
+                notes = `Renamed live id '${oldId}' -> '${newId}'`;
+            } else if (mtype === 'class_change') {
+                const oldCls = el.className || '';
+                const newCls = `sentinel-cls-${cfg.token}`;
+                el.className = newCls;
+                mutatedSelector = `.${newCls}`;
+                notes = `Replaced live class '${oldCls}' -> '${newCls}'`;
+            } else if (mtype === 'attribute_removal') {
+                const attr = cfg.target_attribute || 'data-test';
+                el.removeAttribute(attr);
+                notes = `Removed live attribute '${attr}'`;
+            } else if (mtype === 'text_change') {
+                if (el.tagName === 'INPUT') {
+                    el.value = cfg.replacement_text || `Action ${cfg.token}`;
+                } else {
+                    el.textContent = cfg.replacement_text || `Action ${cfg.token}`;
+                }
+                notes = `Changed live text to '${cfg.replacement_text || cfg.token}'`;
+            } else if (mtype === 'element_moved') {
+                const parent = el.parentElement;
+                const host = (parent && parent.parentElement) || document.body;
+                const box = document.createElement('div');
+                box.className = `sentinel-relocated-${cfg.token}`;
+                box.appendChild(el);
+                host.appendChild(box);
+                notes = `Moved live element into .sentinel-relocated-${cfg.token}`;
+            } else if (mtype === 'wrapper_added') {
+                const parent = el.parentElement;
+                if (parent) {
+                    const outer = document.createElement('div');
+                    outer.className = `sentinel-wrap-${cfg.token}`;
+                    const inner = document.createElement('span');
+                    inner.className = `sentinel-inner-${cfg.token}`;
+                    parent.replaceChild(outer, el);
+                    inner.appendChild(el);
+                    outer.appendChild(inner);
+                    notes = `Wrapped live element in .sentinel-wrap-${cfg.token}`;
+                }
+            } else if (mtype === 'tag_replaced') {
+                const oldTag = el.tagName.toLowerCase();
+                const newTag = cfg.replacement_tag || (oldTag === 'button' ? 'a' : 'button');
+                const rep = document.createElement(newTag);
+                for (const attr of el.attributes) {
+                    if (oldTag === 'input' && newTag === 'button'
+                        && (attr.name === 'value' || attr.name === 'type')) {
+                        continue;
+                    }
+                    rep.setAttribute(attr.name, attr.value);
+                }
+                if (oldTag === 'input' && newTag === 'button') {
+                    rep.textContent = el.getAttribute('value') || 'Submit';
+                } else {
+                    rep.innerHTML = el.innerHTML;
+                    if (oldTag === 'button' && newTag === 'a') {
+                        if (!rep.hasAttribute('role')) rep.setAttribute('role', 'button');
+                        if (!rep.hasAttribute('href')) rep.setAttribute('href', '#');
+                    }
+                }
+                if (el.parentElement) {
+                    el.parentElement.replaceChild(rep, el);
+                }
+                notes = `Replaced live tag <${oldTag}> -> <${newTag}>`;
+            }
+            return { mutatedSelector, notes };
+        }""",
+        {
+            "mutation_id": spec.mutation_id,
+            "mutation_type": spec.mutation_type.value,
+            "target_selector": spec.target_selector,
+            "target_attribute": spec.target_attribute,
+            "replacement_text": spec.replacement_text,
+            "replacement_tag": spec.replacement_tag,
+            "token": token,
+        },
+    )
+    if not isinstance(result, dict):
+        raise ValueError(
+            f"Target selector {spec.target_selector!r} not found on live page "
+            f"for {spec.mutation_id!r}"
+        )
+    return MutationGroundTruth(
+        mutation_id=spec.mutation_id,
+        type=spec.mutation_type,
+        seed=spec.seed,
+        original_locator=spec.original_locator,
+        mutated_selector=str(result["mutatedSelector"]),
+        expected_correct_element=f'[data-sentinel-gt="{spec.mutation_id}"]',
+        html_mutated_server_side=False,
+        notes=str(result["notes"]),
+    )

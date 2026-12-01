@@ -25,6 +25,7 @@ class MockBehavior(StrEnum):
 
     CORRECT = "correct"
     WRONG = "wrong"
+    PLAUSIBLE_WRONG = "plausible_wrong"
     MALFORMED = "malformed"
     FIXTURE_ONLY = "fixture_only"
 
@@ -36,6 +37,7 @@ class MockFixtureEntry(BaseModel):
     prompt_version: str = Field(..., min_length=1)
     response: dict[str, Any]
     wrong_response: dict[str, Any] | None = None
+    plausible_wrong_response: dict[str, Any] | None = None
     tokens_in: int = Field(default=120, ge=0)
     tokens_out: int = Field(default=40, ge=0)
 
@@ -130,16 +132,26 @@ class MockLLMAdapter:
             )
 
         emit_wrong = self._should_emit_wrong()
+        emit_plausible_wrong = self._behavior == MockBehavior.PLAUSIBLE_WRONG
         if entry is not None:
-            payload = (
-                entry.wrong_response
-                if emit_wrong and entry.wrong_response is not None
-                else (
-                    {"proposed_locator": "#nonexistent-wrong-element", "confidence": 0.99}
-                    if emit_wrong
-                    else entry.response
+            if emit_plausible_wrong:
+                payload = (
+                    entry.plausible_wrong_response
+                    if entry.plausible_wrong_response is not None
+                    else (
+                        entry.wrong_response
+                        if entry.wrong_response is not None
+                        else {"proposed_locator": "#nonexistent-wrong-element", "confidence": 0.99}
+                    )
                 )
-            )
+            elif emit_wrong:
+                payload = (
+                    entry.wrong_response
+                    if entry.wrong_response is not None
+                    else {"proposed_locator": "#nonexistent-wrong-element", "confidence": 0.99}
+                )
+            else:
+                payload = entry.response
             tokens_in = entry.tokens_in
             tokens_out = entry.tokens_out
         else:

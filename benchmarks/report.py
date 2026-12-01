@@ -20,6 +20,13 @@ _BASELINE_ROWS: tuple[tuple[str, str, bool, bool, bool], ...] = (
     ("rules_only:none", "Rules-Only (Triage)", True, False, True),
     ("rules_llm:mock", "Rules + Mock LLM (Pipeline Validation)", True, True, True),
     ("rules_llm_wrong_mock:mock_wrong", "Wrong-LLM Gate Stress Test (Mock)", False, True, True),
+    (
+        "rules_llm_plausible_wrong:mock_plausible_wrong",
+        "Plausible-Wrong LLM Gate Test (Mock)",
+        False,
+        True,
+        True,
+    ),
     ("rules_llm:ollama", "Rules + Ollama (Local)", True, True, True),
     ("rules_llm:anthropic", "Rules + Anthropic Claude", True, True, True),
 )
@@ -78,6 +85,7 @@ def _format_risk(summary: BaselineSummary) -> str:
             "embeddings_only",
             "rules_only",
             "rules_llm_wrong_mock",
+            "rules_llm_plausible_wrong",
         }:
             return "n/a"
         return "not yet measured"
@@ -110,6 +118,7 @@ def render_readme_benchmark_table(results: Mapping[str, BaselineSummary]) -> str
                     "embeddings_only:hash",
                     "rules_only:none",
                     "rules_llm_wrong_mock:mock_wrong",
+                    "rules_llm_plausible_wrong:mock_plausible_wrong",
                 }
                 else "not yet measured"
             )
@@ -148,6 +157,81 @@ def render_threshold_sweep_table(summary: BaselineSummary) -> str:
             f"{point.heal_success_rate * 100:.1f}% | {point.false_heal_rate * 100:.1f}% | "
             f"{point.abstention_rate * 100:.1f}% |"
         )
+    return "\n".join(lines)
+
+
+def render_healing_calibration_table(summary: BaselineSummary) -> str:
+    """Render healing confidence reliability bins and ECE."""
+    ece_str = f"{summary.heal_ece:.4f}" if summary.heal_ece is not None else "n/a"
+    lines = [
+        f"### Healing Confidence Calibration (`{summary.baseline_name}`, ECE={ece_str})",
+        "",
+        "| Confidence Bin | Count | Avg Confidence | Empirical Heal Rate |",
+        "| :--- | :--- | :--- | :--- |",
+    ]
+    for b in summary.heal_calibration_bins:
+        lines.append(
+            f"| [{b.bin_lower:.1f}, {b.bin_upper:.1f}] | {b.count} | "
+            f"{b.avg_confidence:.4f} | {b.empirical_accuracy * 100:.1f}% |"
+        )
+    return "\n".join(lines)
+
+
+def render_healing_slices_markdown(summary: BaselineSummary) -> str:
+    """Render per-mutation, per-page, decoy, and split-composition breakdown tables."""
+    lines: list[str] = []
+    if summary.split_composition:
+        lines.extend(
+            [
+                "### Healing Split Composition",
+                "",
+                "| Split | Total | Standard Mutations | Decoy Cases | Impossible Cases |",
+                "| :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for sp in summary.split_composition:
+            lines.append(
+                f"| `{sp.split}` | {sp.total} | {sp.standard_mutations} | "
+                f"{sp.decoy_cases} | {sp.impossible_cases} ({sp.impossible_pct:.1f}%) |"
+            )
+        lines.append("")
+
+    if summary.slice_by_mutation:
+        lines.extend(
+            [
+                "### Per-Mutation Slice Breakdown",
+                "",
+                "| Mutation Type | Cases | Healed | Abstained | False-Healed | Heal Rate |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for sl in summary.slice_by_mutation:
+            lines.append(
+                f"| `{sl.slice_name}` | {sl.total} | {sl.healed} | {sl.abstained} | "
+                f"{sl.false_healed} | {sl.heal_rate * 100:.1f}% |"
+            )
+        lines.append("")
+
+    if summary.slice_by_page:
+        lines.extend(
+            [
+                "### Per-Page & Decoy Slice Breakdown",
+                "",
+                "| Slice | Cases | Healed | Abstained | False-Healed | Heal Rate |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for sl in summary.slice_by_page:
+            lines.append(
+                f"| page:`{sl.slice_name}` | {sl.total} | {sl.healed} | {sl.abstained} | "
+                f"{sl.false_healed} | {sl.heal_rate * 100:.1f}% |"
+            )
+        if summary.decoy_slice is not None:
+            ds = summary.decoy_slice
+            lines.append(
+                f"| **decoy_subset** | {ds.total} | {ds.healed} | {ds.abstained} | "
+                f"{ds.false_healed} | {ds.heal_rate * 100:.1f}% |"
+            )
     return "\n".join(lines)
 
 

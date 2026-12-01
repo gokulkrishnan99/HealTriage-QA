@@ -8,7 +8,10 @@ from benchmarks.schemas import (
     CalibrationBin,
     CategoryClassificationMetrics,
     ClassificationMetrics,
+    HealingBenchmarkCase,
     HealingCaseOutcome,
+    HealingSliceMetrics,
+    SplitComposition,
     ThresholdSweepPoint,
 )
 
@@ -206,3 +209,77 @@ def compute_calibration_ece(
         )
 
     return round(ece, 4), bins
+
+
+def _build_slice_metrics(name: str, items: Sequence[HealingCaseOutcome]) -> HealingSliceMetrics:
+    total = len(items)
+    healed = sum(1 for o in items if o.healed)
+    abstained = sum(1 for o in items if o.abstained)
+    false_healed = sum(1 for o in items if o.false_heal)
+    denom = max(1, total)
+    return HealingSliceMetrics(
+        slice_name=name,
+        total=total,
+        healed=healed,
+        abstained=abstained,
+        false_healed=false_healed,
+        heal_rate=round(healed / denom, 4),
+        false_heal_rate=round(false_healed / denom, 4),
+        abstention_rate=round(abstained / denom, 4),
+    )
+
+
+def compute_healing_slices(
+    outcomes: Sequence[HealingCaseOutcome],
+) -> tuple[list[HealingSliceMetrics], list[HealingSliceMetrics], HealingSliceMetrics | None]:
+    """Break healing outcomes down by mutation type, page name, and decoy slice."""
+    by_mut_map: dict[str, list[HealingCaseOutcome]] = {}
+    by_page_map: dict[str, list[HealingCaseOutcome]] = {}
+    decoys: list[HealingCaseOutcome] = []
+
+    for o in outcomes:
+        by_mut_map.setdefault(o.mutation_type.value, []).append(o)
+        if o.page_name:
+            by_page_map.setdefault(o.page_name, []).append(o)
+        if o.is_decoy:
+            decoys.append(o)
+
+    by_mutation = [_build_slice_metrics(k, by_mut_map[k]) for k in by_mut_map]
+    by_page = [_build_slice_metrics(k, by_page_map[k]) for k in by_page_map]
+    decoy_slice = _build_slice_metrics("decoys", decoys) if decoys else None
+    return by_mutation, by_page, decoy_slice
+
+
+def compute_split_composition(cases: Sequence[HealingBenchmarkCase]) -> list[SplitComposition]:
+    """Summarize standard vs decoy vs impossible counts for each split (dev/held_out)."""
+    out: list[SplitComposition] = []
+    for split_name in ("dev", "held_out"):
+        subset = [c for c in cases if c.split == split_name]
+        if not subset:
+            continue
+        impos = sum(1 for c in subset if c.is_impossible)
+        decoy = sum(1 for c in subset if c.is_decoy and not c.is_impossible)
+        std = len(subset) - impos - decoy
+        out.append(
+            SplitComposition(
+                split=split_name,
+                total=len(subset),
+                standard_mutations=std,
+                decoy_cases=decoy,
+                impossible_cases=impos,
+                impossible_pct=round((impos / len(subset)) * 100.0, 1),
+            )
+        )
+    return out
+
+
+def compute_healing_ece(
+    outcomes: Sequence[HealingCaseOutcome],
+    num_bins: int = 10,
+) -> tuple[float, list[CalibrationBin]]:
+    """Compute confidence Expected Calibration Error (ECE) over healing decisions."""
+    if not outcomes:
+        return 0.0, []
+    confs = [o.confidence for o in outcomes]
+    correct = [o.healed for o in outcomes]
+    return compute_calibration_ece(confs, correct, num_bins=num_bins)

@@ -10,6 +10,7 @@ from pathlib import Path
 from benchmarks.baselines.healing_baselines import (
     run_all_phase4_healing_baselines,
     run_healing_baseline,
+    run_live_saucedemo_healing_subset,
 )
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
 from benchmarks.baselines.triage_baselines import (
@@ -20,7 +21,12 @@ from benchmarks.baselines.triage_baselines import (
 )
 from benchmarks.datasets.healing_full_cases import get_full_healing_cases
 from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
-from benchmarks.report import render_threshold_sweep_table, update_readme_results
+from benchmarks.report import (
+    render_healing_calibration_table,
+    render_healing_slices_markdown,
+    render_threshold_sweep_table,
+    update_readme_results,
+)
 from benchmarks.schemas import BaselineSummary
 from benchmarks.storage import BenchmarkStore
 from sentinel.agents import RankingMode
@@ -59,6 +65,10 @@ def _print_heal_summary(summary: BaselineSummary) -> None:
         else "n/a"
     )
     abst = f"{summary.abstention_rate * 100:.1f}%" if summary.abstention_rate is not None else "n/a"
+    ece_str = f"{summary.heal_ece:.4f}" if summary.heal_ece is not None else "n/a"
+    gate_str = (
+        f" gate_rejects={summary.gate_rejection_counts}" if summary.gate_rejection_counts else ""
+    )
     print(
         f"[heal] baseline={summary.baseline_name} provider={summary.provider} "
         f"mode={summary.execution_mode} cases={summary.total_cases} "
@@ -67,7 +77,8 @@ def _print_heal_summary(summary: BaselineSummary) -> None:
         f"(dev={dev_h:.1f}%, held_out={held_h:.1f}%) "
         f"false_heal={(summary.false_heal_rate or 0.0) * 100:.1f}% "
         f"abstention={abst} impos_abstain={impos} heal_then_act={hta} "
-        f"wrong_caught={summary.wrong_llm_caught} wrong_leaked={summary.wrong_llm_leaked} "
+        f"heal_ece={ece_str} wrong_caught={summary.wrong_llm_caught} "
+        f"wrong_leaked={summary.wrong_llm_leaked}{gate_str} "
         f"avg_latency={summary.avg_latency_ms:.2f}ms"
     )
 
@@ -84,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--baseline",
         default="all",
-        choices=["all", "no_ai_retry", "healing-dev", "healing", "triage"],
+        choices=["all", "no_ai_retry", "healing-dev", "healing", "healing-live", "triage"],
         help="Baseline group to execute (default: all)",
     )
     parser.add_argument(
@@ -122,6 +133,14 @@ def main(argv: list[str] | None = None) -> int:
         _print_heal_summary(dev_res)
         return 0
 
+    if args.baseline == "healing-live":
+        live_res = run_live_saucedemo_healing_subset(prompts_dir=prompts_dir)
+        store.save(live_res)
+        _print_heal_summary(live_res)
+        print(render_healing_slices_markdown(live_res))
+        print(render_healing_calibration_table(live_res))
+        return 0
+
     if args.baseline in {"all", "no_ai_retry", "healing"}:
         heal_cases = get_full_healing_cases()
         no_ai = run_no_ai_retry_baseline(heal_cases, pages_dir=pages_dir, provider="none")
@@ -139,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
                 store.save(summary)
             _print_heal_summary(summary)
         print(render_threshold_sweep_table(heal_results["rules_llm:mock"]))
+        print(render_healing_calibration_table(heal_results["rules_llm:mock"]))
+        print(render_healing_slices_markdown(heal_results["rules_llm:mock"]))
     else:
         heal_results = {}
 
@@ -183,6 +204,12 @@ def main(argv: list[str] | None = None) -> int:
                         "heal_heldout_false_heal_rate": h.heal_heldout_false_heal_rate,
                         "execution_mode": h.execution_mode,
                         "threshold_sweep": h.threshold_sweep,
+                        "heal_ece": h.heal_ece,
+                        "heal_calibration_bins": h.heal_calibration_bins,
+                        "slice_by_mutation": h.slice_by_mutation,
+                        "slice_by_page": h.slice_by_page,
+                        "decoy_slice": h.decoy_slice,
+                        "split_composition": h.split_composition,
                     }
                 )
             store.save(rules_llm_triage)

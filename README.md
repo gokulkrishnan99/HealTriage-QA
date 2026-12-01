@@ -18,12 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 5.55 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 94.83 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 92.84 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.18 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | not yet measured | 0.30 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 98.24 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.88 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 93.73 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 95.52 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.12 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | not yet measured | 0.32 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 98.75 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 83.39 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -31,7 +32,56 @@
 ### Baseline Suite Stability (5x Consecutive SauceDemo E2E Runs — Live Site)
 - **Pre-fix (synchronous `.is_visible()`):** 2/5 full suite passes (`47/50` test executions, `6.0%` flake rate; `test_complete_checkout_smoke` intermittently failed immediately after `finish_checkout()`).
 - **Post-fix (Playwright auto-waiting `wait_for` + web-first `expect(...)`):** **5/5 full suite passes (`50/50` test executions, `0.0%` flake rate)**.
-- **Offline Replay vs. Live Runs:** The 120-case healing benchmark runs deterministically in `offline_html_replay` mode against saved SauceDemo HTML snapshots (`benchmarks/fixtures/pages/`); the E2E suite runs live against `https://www.saucedemo.com`.
+- **Offline Replay vs. Live Runs:** The 120-case healing benchmark runs deterministically in `offline_html_replay` mode against saved SauceDemo HTML snapshots (`benchmarks/fixtures/pages/`); the E2E suite and the 14-case `healing-live` subset run live against `https://www.saucedemo.com`.
+
+### Phase 4 Addendum: Honest Healing Calibration, Slices & Plausible-Wrong Gate Proof
+
+- **Confidence Discrimination Caveat (`rules_llm:mock`):** Heal rate stays **flat at `86.7%`** across thresholds `0.50`–`0.85` (`104/120`, `0.0%` false-heal at every threshold), dropping only at `0.90` (`85.8%`) and `0.95` (`78.3%`). Consequently, **confidence is not yet discriminative on this dataset** and does not yet justify `0.85` empirically (`heal_ece = 0.0471` offline; `0.4563` live).
+- **Split Composition (`dev` 77.8% vs `held_out` 90.5%):** `dev` contains **`36` cases** (`28` standard mutations, `4` decoy/adversarial, `4` impossible = **`11.1%` impossible**), whereas `held_out` contains **`84` cases** (`70` standard mutations, `8` decoy/adversarial, `6` impossible = **`7.1%` impossible**). Because impossible cases correctly abstain, `dev` has a lower raw heal percentage.
+
+<details>
+<summary>Expand Measured Breakdowns: Threshold Sweep, Healing Calibration, Per-Mutation/Page/Decoy Slices, Plausible-Wrong Gates & Live SauceDemo Subset</summary>
+
+#### Healing Confidence Calibration (`rules_llm:mock`, `ECE = 0.0471`)
+
+| Confidence Bin | Count | Avg Confidence | Empirical Heal Rate |
+| :--- | :--- | :--- | :--- |
+| [0.0, 0.1] | 4 | 0.0000 | 0.0% |
+| [0.7, 0.8] | 6 | 0.7675 | 0.0% |
+| [0.8, 0.9] | 2 | 0.8466 | 50.0% |
+| [0.9, 1.0] | 108 | 0.9570 | 95.4% |
+
+#### Per-Mutation, Per-Page & Decoy Slices (`rules_llm:mock`, 120 cases)
+
+| Slice | Cases | Healed | Abstained | False-Healed | Heal Rate |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| mutation:`id_rename` *(incl. all 10 impossible)* | 36 | 26 | 10 | 0 | 72.2% |
+| mutation:`class_change` | 14 | 12 | 2 | 0 | 85.7% |
+| mutation:`attribute_removal` | 14 | 13 | 1 | 0 | 92.9% |
+| mutation:`text_change` | 14 | 14 | 0 | 0 | 100.0% |
+| mutation:`element_moved` | 14 | 13 | 1 | 0 | 92.9% |
+| mutation:`wrapper_added` | 14 | 13 | 1 | 0 | 92.9% |
+| mutation:`tag_replaced` | 14 | 13 | 1 | 0 | 92.9% |
+| page:`login` | 22 | 18 | 4 | 0 | 81.8% |
+| page:`inventory` | 49 | 38 | 11 | 0 | 77.5% |
+| page:`cart` | 27 | 26 | 1 | 0 | 96.3% |
+| page:`checkout_step_one` | 22 | 22 | 0 | 0 | 100.0% |
+| **decoy_subset (adversarial + injection)** | **12** | **12** | **0** | **0** | **100.0%** |
+
+#### Gate-by-Gate Rejection Breakdown (`mock_wrong` vs `mock_plausible_wrong`, 110 non-impossible cases)
+
+| Baseline | Total Wrong Targets | Caught | Leaked | `unique_match` | `visible` | `enabled` | `actionable` | `action_succeeds` | `post_action_state_matches` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `rules_llm_wrong_mock` | 110 | 110 | 0 | 0 | 0 | 0 | 7 | 5 | 98 |
+| `rules_llm_plausible_wrong` *(real visible enabled WRONG target / decoys)* | 110 | 110 | 0 | 17 | 0 | 0 | 6 | 0 | 87 |
+
+#### Live SauceDemo Subset (`--baseline healing-live`, `execution_mode=live_saucedemo`, 14 cases)
+
+- **Measured result:** `14/14` valid sanity, **`7/14` healed (`50.0%`)**, **`0/14` false-healed (`0.0%`)**, `7/14` safely abstained (`50.0%`), `heal_ece = 0.4563`, avg latency `90.57 ms`.
+- **Slice detail:** `id_rename` 2/2 (100%), `attribute_removal` 2/2 (100%), `class_change` 1/2 (50%), `wrapper_added` 1/2 (50%), `tag_replaced` 1/2 (50%), `text_change` 0/2 (0%), `element_moved` 0/2 (0%).
+- **Why live React SPA differs from offline HTML replay:** Directly mutating React-managed DOM nodes (`element_moved`, `tag_replaced` on `#cancel`, `class_change` on `a.shopping_cart_link`) can detach React's synthetic event handlers or remove badge styling visibility; the 6-point gate detects those broken side effects (`post_action_state_matches`, `visible`, `unique_match`) and safely abstains instead of emitting false heals.
+
+</details>
 
 ---
 

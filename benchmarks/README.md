@@ -16,14 +16,17 @@ Run `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows; Mock LLM de
   - **`not yet measured`** is shown when a baseline or provider has not yet been executed in the current build phase.
 - **Triage Accuracy & Macro F1:** Evaluated separately on the **dev split** (used to author general heuristics) and the **held-out split** (never used during rule tuning).
 - **LLM-Routing Rate:** Share of triage cases where deterministic rules were absent or conflicted, triggering an `LLMAdapter` call.
-- **Confidence Calibration (ECE):** Expected Calibration Error across 10 uniform confidence bins (`|empirical_accuracy - avg_confidence|` weighted by bin count).
+- **Confidence Calibration (ECE):** Expected Calibration Error across 10 uniform confidence bins (`|empirical_accuracy - avg_confidence|` weighted by bin count), computed both for triage decisions (`triage_ece`) and healing decisions (`heal_ece`, comparing predicted confidence against verified `healed` outcome).
+- **Per-Slice & Plausible-Wrong Gate Breakdown:** Every healing run outputs per-mutation-type slices, per-page slices, the 12-case decoy subset, split composition (`dev` vs `held_out`), and per-gate rejection attribution (`unique_match`, `visible`, `enabled`, `actionable`, `action_succeeds`, `post_action_state_matches`) for stress tests.
 
 ---
 
 ## 2. Phase 2–4 Suites
 
 - **Locator Healing Suite (`benchmarks/datasets/healing_full_cases.py`):**
-  - **Phase 4 (`120` cases):** `36` dev + `84` held-out across all 7 Chaos DOM Mutator types and 4 SauceDemo replay pages (`login.html`, `inventory.html`, `cart.html`, `checkout_step_one.html`), including **`12` decoy + adversarial prompt-injection cases** and **`10` impossible (removed-element) cases** where the correct action is `ABSTAIN`. Every case runs `verify_mutation_sanity()` (or removal sanity) plus the 6-point `LocatorValidationGate` in headless Chromium (`offline_html_replay` mode), and sweeps thresholds `0.50`–`0.95`.
+  - **Phase 4 (`120` cases):** `36` dev (`28` standard mutations, `4` decoy/adversarial, `4` impossible = `11.1%` impossible) + `84` held-out (`70` standard mutations, `8` decoy/adversarial, `6` impossible = `7.1%` impossible) across all 7 Chaos DOM Mutator types and 4 SauceDemo replay pages (`login.html`, `inventory.html`, `cart.html`, `checkout_step_one.html`). Every case runs `verify_mutation_sanity()` (or removal sanity) plus the 6-point `LocatorValidationGate` in headless Chromium (`offline_html_replay` mode), and sweeps thresholds `0.50`–`0.95`.
+  - **Live SauceDemo Healing Subset (`--baseline healing-live`, `14` cases):** `2` cases per each of the `7` Chaos DOM Mutator types executed directly against `https://www.saucedemo.com` in isolated browser contexts (`live_saucedemo` mode) with real post-action DOM assertions.
+  - **Plausible-Wrong Mock LLM Stress Test (`rules_llm_plausible_wrong:mock_plausible_wrong`):** Returns a real, visible, enabled WRONG element on the page (preferring the injected decoy button when present) at confidence `0.99`, measuring which specific gate catches each bad heal (`110 caught / 0 leaked`: `unique_match=17`, `actionable=6`, `post_action_state_matches=87`).
 - **Failure Triage Suite (`benchmarks/datasets/triage_cases.py`):**
   - **Phase 3:** 56 synthetic/fault-injected labeled failures across all 7 categories (`locator`, `backend`, `environment`, `data`, `assertion`, `product_defect`, `flaky`), split into **21 dev** (3/category) and **35 held-out** (5/category), including ambiguous conflicts, simulated missing/late `order.confirmed` event fixtures, and adversarial DOM/console prompt-injection cases.
 - **Risk Selection Replay (Phase 6):** Measures suite time saved % vs. escape rate on historical diff/failure traces.
