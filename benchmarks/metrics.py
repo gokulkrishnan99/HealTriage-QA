@@ -1,10 +1,11 @@
-"""Evaluation metrics: healing rates, threshold sweep, and classification P/R/F1."""
+"""Evaluation metrics: healing rates, threshold sweep, classification P/R/F1, and ECE."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from benchmarks.schemas import (
+    CalibrationBin,
     CategoryClassificationMetrics,
     ClassificationMetrics,
     HealingCaseOutcome,
@@ -79,7 +80,6 @@ def compute_threshold_sweep(
             )
             continue
 
-        # Any case whose confidence meets threshold `t` and was not already blocked by a gate
         attempted = [o for o in outcomes if o.confidence >= t and not o.abstained]
         healed = sum(1 for o in attempted if o.healed)
         false_healed = sum(1 for o in attempted if o.false_heal)
@@ -163,3 +163,46 @@ def compute_classification_metrics(
         per_category=per_cat,
         confusion_matrix=matrix,
     )
+
+
+def compute_calibration_ece(
+    confidences: Sequence[float],
+    correct_flags: Sequence[bool],
+    num_bins: int = 10,
+) -> tuple[float, list[CalibrationBin]]:
+    """Compute Expected Calibration Error (ECE) and reliability diagram bins."""
+    if len(confidences) != len(correct_flags):
+        raise ValueError(
+            f"confidences and correct_flags must match ({len(confidences)} != {len(correct_flags)})"
+        )
+    if num_bins < 1:
+        raise ValueError("num_bins must be >= 1")
+
+    total = len(confidences)
+    bins: list[CalibrationBin] = []
+    ece = 0.0
+
+    for b in range(num_bins):
+        lower = round(b / num_bins, 4)
+        upper = round((b + 1) / num_bins, 4)
+        indices = [
+            idx
+            for idx, conf in enumerate(confidences)
+            if (lower <= conf < upper) or (b == num_bins - 1 and conf == 1.0)
+        ]
+        if not indices:
+            continue
+        avg_conf = sum(confidences[i] for i in indices) / len(indices)
+        emp_acc = sum(1 for i in indices if correct_flags[i]) / len(indices)
+        ece += (len(indices) / total) * abs(emp_acc - avg_conf)
+        bins.append(
+            CalibrationBin(
+                bin_lower=lower,
+                bin_upper=upper,
+                count=len(indices),
+                avg_confidence=round(avg_conf, 4),
+                empirical_accuracy=round(emp_acc, 4),
+            )
+        )
+
+    return round(ece, 4), bins

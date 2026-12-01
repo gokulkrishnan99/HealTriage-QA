@@ -27,11 +27,14 @@ class HealingBenchmarkCase(BaseModel):
 
 
 class TriageBenchmarkCase(BaseModel):
-    """Labeled failure triage benchmark case (used starting Phase 3)."""
+    """Labeled failure triage benchmark case with split and provenance metadata."""
 
     case_id: str = Field(..., min_length=1)
+    split: str = Field(..., pattern="^(dev|held_out)$")
     expected_category: FailureCategory
-    bundle_path: str = Field(..., min_length=1)
+    provenance: str = Field(..., min_length=1)
+    is_ambiguous: bool = False
+    is_adversarial: bool = False
     description: str = ""
 
 
@@ -83,8 +86,23 @@ class ClassificationMetrics(BaseModel):
     confusion_matrix: list[list[int]] = Field(default_factory=list)
 
 
+class CalibrationBin(BaseModel):
+    """Single bin in a confidence calibration reliability diagram."""
+
+    bin_lower: float = Field(..., ge=0.0, le=1.0)
+    bin_upper: float = Field(..., ge=0.0, le=1.0)
+    count: int = Field(..., ge=0)
+    avg_confidence: float = Field(..., ge=0.0, le=1.0)
+    empirical_accuracy: float = Field(..., ge=0.0, le=1.0)
+
+
 class BaselineSummary(BaseModel):
-    """Aggregated benchmark run report persisted to JSON and SQLite."""
+    """Aggregated benchmark run report persisted to JSON and SQLite.
+
+    Fields that do not apply to a given baseline (e.g. ``abstention_rate`` for
+    plain retry or ``heal_success_rate`` for triage-only baselines) remain ``None``
+    and render as ``n/a`` in the comparison table.
+    """
 
     run_id: str = Field(..., min_length=1)
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -92,12 +110,19 @@ class BaselineSummary(BaseModel):
     provider: str = Field(..., min_length=1)
     total_cases: int = Field(..., ge=0)
     valid_sanity_cases: int = Field(..., ge=0)
-    heal_success_rate: float = Field(..., ge=0.0, le=1.0)
-    false_heal_rate: float = Field(..., ge=0.0, le=1.0)
-    abstention_rate: float = Field(..., ge=0.0, le=1.0)
+    heal_success_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    false_heal_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    abstention_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     avg_latency_ms: float = Field(..., ge=0.0)
     avg_cost_usd: float = Field(..., ge=0.0)
-    triage_macro_f1: float | None = Field(default=None, ge=0.0, le=1.0)
+    triage_accuracy: float | None = Field(default=None, ge=0.0, le=1.0)
+    triage_dev_macro_f1: float | None = Field(default=None, ge=0.0, le=1.0)
+    triage_heldout_macro_f1: float | None = Field(default=None, ge=0.0, le=1.0)
+    triage_ece: float | None = Field(default=None, ge=0.0, le=1.0)
+    llm_routing_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    triage_dev_metrics: ClassificationMetrics | None = None
+    triage_heldout_metrics: ClassificationMetrics | None = None
+    calibration_bins: list[CalibrationBin] = Field(default_factory=list)
     risk_time_saved_pct: float | None = Field(default=None, ge=0.0, le=100.0)
     risk_escape_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     threshold_sweep: list[ThresholdSweepPoint] = Field(default_factory=list)

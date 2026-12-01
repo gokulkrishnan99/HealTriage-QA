@@ -1,0 +1,45 @@
+{
+  "note": "SIMULATED event-evidence fixtures for Phase 3 until real Kafka/Redpanda profile in Phase 5.",
+  "events": [
+    {
+      "topic": "order.confirmed",
+      "correlation_id": "ord-sim-missing-001",
+      "status": "missing",
+      "expected_within_ms": 5000,
+      "actual_delay_ms": null,
+      "detail": "SIMULATED: Checkout UI awaited confirmation banner, but order.confirmed event was never published to broker.",
+      "is_simulated": true,
+      "source": "simulated_fixture"
+    },
+    {
+      "topic": "order.confirmed",
+      "correlation_id": "ord-sim-late-002",
+      "status": "late",
+      "expected_within_ms": 3000,
+      "actual_delay_ms": 14200,
+      "detail": "SIMULATED: order.confirmed arrived 14200ms after checkout submit (SLA 3000ms), causing confirmation timeout.",
+      "is_simulated": true,
+      "source": "simulated_fixture"
+    },
+    {
+      "topic": "order.confirmed",
+      "correlation_id": "ord-sim-error-003",
+      "status": "error",
+      "expected_within_ms": 5000,
+      "actual_delay_ms": 420,
+      "detail": "SIMULATED: order.confirmed consumer emitted dead-letter event due to downstream inventory lock failure.",
+      "is_simulated": true,
+      "source": "simulated_fixture"
+    },
+    {
+      "topic": "order.confirmed",
+      "correlation_id": "ord-sim-ok-004",
+      "status": "received",
+      "expected_within_ms": 5000,
+      "actual_delay_ms": 180,
+      "detail": "SIMULATED: order.confirmed delivered within SLA (180ms).",
+      "is_simulated": true,
+      "source": "simulated_fixture"
+    }
+  ]
+}

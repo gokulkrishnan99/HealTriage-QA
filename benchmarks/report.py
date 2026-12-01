@@ -11,55 +11,94 @@ from benchmarks.schemas import BaselineSummary
 BENCHMARK_START_MARKER = "<!-- BENCHMARK_TABLE_START -->"
 BENCHMARK_END_MARKER = "<!-- BENCHMARK_TABLE_END -->"
 
-_BASELINE_ROWS: tuple[tuple[str, str], ...] = (
-    ("no_ai_retry:none", "No-AI Retry"),
-    ("rules_only:none", "Rules-Only"),
-    ("rules_llm:mock", "Rules + Mock LLM (CI)"),
-    ("rules_llm:ollama", "Rules + Ollama (Local)"),
-    ("rules_llm:anthropic", "Rules + Anthropic Claude"),
+# Tuple: (store_key, display_name, supports_triage, supports_heal, supports_abstention)
+_BASELINE_ROWS: tuple[tuple[str, str, bool, bool, bool], ...] = (
+    ("majority_class:none", "Majority-Class (Triage Floor)", True, False, False),
+    ("no_ai_retry:none", "No-AI Retry (Heal Floor)", False, True, False),
+    ("rules_only:none", "Rules-Only", True, True, True),
+    ("rules_llm:mock", "Rules + Mock LLM (CI)", True, True, True),
+    ("rules_llm:ollama", "Rules + Ollama (Local)", True, True, True),
+    ("rules_llm:anthropic", "Rules + Anthropic Claude", True, True, True),
 )
 
 
-def _fmt_pct(value: float | None) -> str:
-    if value is None:
+def _format_triage(summary: BaselineSummary, supported: bool) -> str:
+    if not supported:
+        return "n/a"
+    if summary.triage_heldout_macro_f1 is None:
         return "not yet measured"
-    return f"{value * 100:.1f}%"
+    acc = (summary.triage_accuracy or 0.0) * 100.0
+    f1 = summary.triage_heldout_macro_f1 * 100.0
+    route = (summary.llm_routing_rate or 0.0) * 100.0
+    return f"Acc {acc:.1f}% / Held-out F1 {f1:.1f}% (LLM {route:.0f}%)"
+
+
+def _format_heal(summary: BaselineSummary, supported: bool) -> tuple[str, str]:
+    if not supported:
+        return "n/a", "n/a"
+    if summary.heal_success_rate is None:
+        return "not yet measured", "not yet measured"
+    heal_col = (
+        f"{summary.heal_success_rate * 100:.1f}% "
+        f"({summary.valid_sanity_cases}/{summary.total_cases} valid)"
+    )
+    false_heal = (
+        f"{summary.false_heal_rate * 100:.1f}%" if summary.false_heal_rate is not None else "n/a"
+    )
+    return heal_col, false_heal
+
+
+def _format_abstention(summary: BaselineSummary, supported: bool) -> str:
+    if not supported:
+        return "n/a"
+    if summary.abstention_rate is None:
+        return "not yet measured"
+    return f"{summary.abstention_rate * 100:.1f}%"
+
+
+def _format_risk(summary: BaselineSummary) -> str:
+    if summary.risk_time_saved_pct is None or summary.risk_escape_rate is None:
+        if summary.baseline_name in {"majority_class", "no_ai_retry"}:
+            return "n/a"
+        return "not yet measured"
+    return f"{summary.risk_time_saved_pct:.1f}% / {summary.risk_escape_rate * 100:.1f}%"
 
 
 def render_readme_benchmark_table(results: Mapping[str, BaselineSummary]) -> str:
     """Render the README benchmark comparison table strictly from persisted runs."""
     lines = [
-        "| Baseline / Configuration | Triage Accuracy (Macro F1) | Heal Success Rate | "
+        "| Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | "
         "False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | "
         "Avg Latency / Cost per Decision |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
 
-    for key, display_name in _BASELINE_ROWS:
+    for key, display_name, has_triage, has_heal, has_abstain in _BASELINE_ROWS:
         summary = results.get(key)
         if summary is None:
+            triage_col = "n/a" if not has_triage else "not yet measured"
+            heal_col = "n/a" if not has_heal else "not yet measured"
+            false_col = "n/a" if not has_heal else "not yet measured"
+            abstain_col = "n/a" if not has_abstain else "not yet measured"
+            risk_col = (
+                "n/a" if key in {"majority_class:none", "no_ai_retry:none"} else "not yet measured"
+            )
+            perf_col = "not yet measured"
             lines.append(
-                f"| **{display_name}** | not yet measured | not yet measured | "
-                f"not yet measured | not yet measured | not yet measured | not yet measured |"
+                f"| **{display_name}** | {triage_col} | {heal_col} | "
+                f"{false_col} | {abstain_col} | {risk_col} | {perf_col} |"
             )
             continue
 
-        triage_col = _fmt_pct(summary.triage_macro_f1)
-        heal_col = (
-            f"{summary.heal_success_rate * 100:.1f}% "
-            f"({summary.valid_sanity_cases}/{summary.total_cases} valid)"
-        )
-        false_heal_col = f"{summary.false_heal_rate * 100:.1f}%"
-        abstain_col = f"{summary.abstention_rate * 100:.1f}%"
-        if summary.risk_time_saved_pct is not None and summary.risk_escape_rate is not None:
-            risk_col = f"{summary.risk_time_saved_pct:.1f}% / {summary.risk_escape_rate * 100:.1f}%"
-        else:
-            risk_col = "not yet measured"
+        triage_col = _format_triage(summary, has_triage)
+        heal_col, false_col = _format_heal(summary, has_heal)
+        abstain_col = _format_abstention(summary, has_abstain)
+        risk_col = _format_risk(summary)
         perf_col = f"{summary.avg_latency_ms:.2f} ms / ${summary.avg_cost_usd:.4f}"
 
         lines.append(
             f"| **{display_name}** | {triage_col} | {heal_col} | "
-            f"{false_heal_col} | {abstain_col} | {risk_col} | {perf_col} |"
+            f"{false_col} | {abstain_col} | {risk_col} | {perf_col} |"
         )
 
     return "\n".join(lines)

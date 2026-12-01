@@ -5,8 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from benchmarks.baselines.triage_baselines import (
+    build_triage_mock_adapter,
+    run_majority_class_triage_baseline,
+    run_rules_llm_triage_baseline,
+    run_rules_only_triage_baseline,
+)
 from benchmarks.datasets.healing_seed_cases import get_seed_healing_cases
+from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.metrics import (
+    compute_calibration_ece,
     compute_classification_metrics,
     compute_healing_metrics,
     compute_threshold_sweep,
@@ -19,7 +27,9 @@ from benchmarks.report import (
 from benchmarks.schemas import BaselineSummary, HealingCaseOutcome
 from benchmarks.storage import BenchmarkStore
 
-from sentinel.models import MutationType
+from sentinel.models import FailureCategory, MutationType
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_seed_healing_dataset_covers_all_seven_mutation_types() -> None:
@@ -134,8 +144,10 @@ def test_benchmark_store_and_readme_report(tmp_path: Path) -> None:
     assert "no_ai_retry:none" in loaded
 
     table = render_readme_benchmark_table(loaded)
-    assert "**No-AI Retry**" in table
+    assert "**No-AI Retry (Heal Floor)**" in table
     assert "0.0% (1/1 valid)" in table
+    assert "| **No-AI Retry (Heal Floor)** | n/a |" in table
+    assert "| n/a |" in table
     assert "**Rules + Mock LLM (CI)** | not yet measured" in table
 
     sweep_md = render_threshold_sweep_table(summary)
@@ -150,3 +162,40 @@ def test_benchmark_store_and_readme_report(tmp_path: Path) -> None:
     updated_text = readme.read_text(encoding="utf-8")
     assert "0.0% (1/1 valid)" in updated_text
     assert "not yet measured" in updated_text
+
+
+def test_calibration_ece_and_triage_dataset_splits() -> None:
+    ece, bins = compute_calibration_ece([0.9, 0.9, 0.2], [True, True, False], num_bins=10)
+    assert 0.0 <= ece <= 0.2
+    assert len(bins) == 2
+
+    cases = get_triage_benchmark_cases()
+    assert len(cases) == 56
+    ids = [c.case_id for c in cases]
+    assert len(ids) == len(set(ids))
+
+    dev_cases = [c for c in cases if c.split == "dev"]
+    held_cases = [c for c in cases if c.split == "held_out"]
+    assert len(dev_cases) == 21
+    assert len(held_cases) == 35
+    for cat in FailureCategory:
+        assert sum(1 for c in held_cases if c.expected_category == cat) >= 5
+    assert any(c.is_adversarial for c in held_cases)
+    assert any(c.is_ambiguous for c in held_cases)
+
+    prompts_dir = REPO_ROOT / "prompts"
+    events_file = REPO_ROOT / "benchmarks" / "fixtures" / "events" / "simulated_order_events.json"
+
+    maj = run_majority_class_triage_baseline(cases)
+    rules_only = run_rules_only_triage_baseline(
+        cases, prompts_dir=prompts_dir, events_file=events_file
+    )
+    mock = build_triage_mock_adapter(cases, prompts_dir=prompts_dir, events_file=events_file)
+    rules_llm = run_rules_llm_triage_baseline(
+        cases, llm=mock, provider="mock", prompts_dir=prompts_dir, events_file=events_file
+    )
+
+    assert (rules_llm.triage_heldout_macro_f1 or 0.0) > (rules_only.triage_heldout_macro_f1 or 0.0)
+    assert (rules_only.triage_heldout_macro_f1 or 0.0) > (maj.triage_heldout_macro_f1 or 0.0)
+    assert (rules_llm.llm_routing_rate or 0.0) > 0.0
+    assert (rules_llm.llm_routing_rate or 1.0) < 0.6

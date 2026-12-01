@@ -26,6 +26,8 @@ prometheus-client = "^0.21"
 opentelemetry-api = "^1.28"
 opentelemetry-sdk = "^1.28"
 opentelemetry-exporter-otlp = "^1.28"
+numpy = "^2.1"
+faiss-cpu = "^1.9"
 psycopg = { version = "^3.2", extras = ["binary"], optional = true }
 confluent-kafka = { version = "^2.6", optional = true }
 
@@ -38,7 +40,6 @@ optional = true
 
 [tool.poetry.group.embeddings.dependencies]
 sentence-transformers = "^3.3"
-faiss-cpu = "^1.9"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.8"
@@ -68,7 +69,7 @@ packages = ["sentinel"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["allure"]
+module = ["allure", "faiss", "sentence_transformers"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

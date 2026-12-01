@@ -2,6 +2,8 @@
 
 Re-runs the original broken locator up to ``max_retries`` times without AI
 healing so the comparison table begins with a real empirical baseline.
+Plain retry never abstains (``abstention_rate=None`` -> ``n/a`` in reports);
+it either recovers the original locator or fails.
 """
 
 from __future__ import annotations
@@ -74,7 +76,7 @@ def run_no_ai_retry_baseline(
                             sanity_valid=sanity.valid,
                             healed=recovered and sanity.valid,
                             false_heal=False,
-                            abstained=not recovered,
+                            abstained=False,
                             confidence=0.0,
                             proposed_locator=case.original_locator if recovered else None,
                             latency_ms=round(latency_ms, 2),
@@ -97,7 +99,7 @@ def run_no_ai_retry_baseline(
         valid_sanity_cases=int(agg["valid_sanity_cases"]),
         heal_success_rate=float(agg["heal_success_rate"]),
         false_heal_rate=float(agg["false_heal_rate"]),
-        abstention_rate=float(agg["abstention_rate"]),
+        abstention_rate=None,
         avg_latency_ms=float(agg["avg_latency_ms"]),
         avg_cost_usd=float(agg["avg_cost_usd"]),
         threshold_sweep=sweep,

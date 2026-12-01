@@ -219,3 +219,62 @@ def test_page_replay_manager_record_and_install(tmp_path: Path) -> None:
             fake_page,  # type: ignore[arg-type]
             tmp_path / "missing.har",
         )
+
+
+def test_chaos_mutator_install_route_with_html_sources_and_spa_fallback(tmp_path: Path) -> None:
+    html_file = tmp_path / "page.html"
+    html_file.write_text(SAMPLE_HTML, encoding="utf-8")
+
+    routes: list[tuple[str, Any]] = []
+
+    class _FakeRoutePage:
+        def route(self, pattern: str, handler: Any) -> None:
+            routes.append((pattern, handler))
+
+    specs = [
+        MutationSpec(
+            mutation_id="r_id",
+            mutation_type=MutationType.ID_RENAME,
+            target_selector="#login-button",
+            original_locator="#login-button",
+            seed=11,
+        ),
+        MutationSpec(
+            mutation_id="r_spa",
+            mutation_type=MutationType.CLASS_CHANGE,
+            target_selector="#mounted-later",
+            original_locator="#mounted-later",
+            seed=12,
+        ),
+    ]
+    mutator = ChaosDOMMutator(specs)
+    out_html, truths = mutator.mutate_html_all(SAMPLE_HTML)
+    assert len(truths) == 1
+    assert 'data-sentinel-gt="r_id"' in out_html
+
+    fake_page = _FakeRoutePage()
+    mutator.install(fake_page, html_sources={"https://local/page.html": html_file})  # type: ignore[arg-type]
+    assert len(routes) == 1
+    handler = routes[0][1]
+
+    # Non-document requests pass through
+    continued: list[bool] = []
+    handler(
+        SimpleNamespace(
+            request=SimpleNamespace(resource_type="stylesheet", url="https://local/app.css"),
+            continue_=lambda: continued.append(True),
+        )
+    )
+    assert continued == [True]
+
+    # Document request matching html_sources mutates server-side + injects SPA observer for pending
+    fulfilled: dict[str, Any] = {}
+    handler(
+        SimpleNamespace(
+            request=SimpleNamespace(resource_type="document", url="https://local/page.html"),
+            fulfill=lambda **kw: fulfilled.update(kw),
+        )
+    )
+    assert fulfilled["status"] == 200
+    assert 'data-sentinel-gt="r_id"' in fulfilled["body"]
+    assert "data-sentinel-chaos='true'" in fulfilled["body"]

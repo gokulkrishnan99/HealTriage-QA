@@ -12,14 +12,15 @@
 
 ## 2. Benchmark Results (`make benchmark`)
 
-> All metrics below are generated reproducibly by `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows) across the fault-injection harness. Rows not yet run display `not yet measured`—zero numbers are fabricated.
+> All metrics below are generated reproducibly by `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows) across the fault-injection harness. Rows/cells not yet run display `not yet measured`, and metrics that do not apply to a baseline display `n/a` (definitions in [benchmarks/README.md](benchmarks/README.md)). Triage labels are synthetic/fault-injected (`21` dev / `35` held-out), so triage metrics are **indicative, not general**. Zero numbers are fabricated.
 
 <!-- BENCHMARK_TABLE_START -->
-| Baseline / Configuration | Triage Accuracy (Macro F1) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
+| Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **No-AI Retry** | not yet measured | 0.0% (21/21 valid) | 0.0% | 100.0% | not yet measured | 3.88 ms / $0.0000 |
-| **Rules-Only** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
-| **Rules + Mock LLM (CI)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
+| **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% (21/21 valid) | 0.0% | n/a | n/a | 2.71 ms / $0.0000 |
+| **Rules-Only** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | not yet measured | not yet measured | 37.5% | not yet measured | 0.13 ms / $0.0000 |
+| **Rules + Mock LLM (CI)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | not yet measured | not yet measured | 0.0% | not yet measured | 0.22 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -97,7 +98,7 @@ AI cannot safely replace deterministic assertions or understand full product red
 | **0** | Architecture, repo scaffold, core contracts, ADRs, threat model, risks | Complete |
 | **1** | Playwright + Pytest + Allure SauceDemo suite, Docker, CI baseline | Complete |
 | **2** | Chaos DOM Mutator + evaluation harness skeleton + Mock LLM | Complete |
-| **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Pending |
+| **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Complete |
 | **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Pending |
 | **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report | Pending |
 | **6** | Risk-Based Test Selection Agent + replay benchmark | Pending |

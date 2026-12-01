@@ -1,16 +1,31 @@
 # Evaluation Harness & Fault-Injection Benchmarks
 
-Built starting in Phase 2 (`benchmarks/`):
-
-- **Locator Healing Suite:** >= 100 deterministic breakages across all 7 Chaos DOM Mutator categories (`id_rename`, `class_change`, `attribute_removal`, `text_change`, `element_moved`, `wrapper_added`, `tag_replaced`) plus adversarial prompt-injection payloads, with a **confidence threshold sweep (`0.50`–`0.95`)** reporting heal rate vs. false-heal rate at each step.
-- **Failure Triage Suite:** >= 40 labeled failures across all 7 categories (`locator`, `backend`, `environment`, `data`, `assertion`, `product_defect`, `flaky`), including missing/late `order.confirmed` Kafka event correlation cases.
-- **Risk Selection Replay:** Measures suite time saved % vs. escape rate on historical diff/failure traces.
-- **Test Generation Quality:** Measures app-pass rate, mutated-build kill rate, and duplicate similarity.
+Built incrementally across Phases 2–6 (`benchmarks/`):
 
 Run `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows; Mock LLM default in CI) or `make benchmark PROVIDER=anthropic` to regenerate the README results table from persisted JSON + SQLite runs.
 
-## Phase 2 Harness Architecture
-- **Chaos DOM Mutator (`src/sentinel/engine/chaos_mutator.py`):** Seeded deterministic HTML/SPA mutation via Playwright `page.route`, emitting ground-truth records (`mutation_id`, `type`, `original_locator`, `mutated_selector`, `expected_correct_element`).
-- **Mutation Sanity Gate (`verify_mutation_sanity`):** Asserts `original_locator` fails (`count == 0`) AND `expected_correct_element` (`[data-sentinel-gt=...]`) still exists (`count == 1`).
-- **Seed Dataset (`benchmarks/datasets/healing_seed_cases.py`):** 21 deterministic cases (3 per mutation type) over saved SauceDemo HTML fixtures in `benchmarks/fixtures/pages/`.
-- **Baselines:** `no_ai_retry` (`benchmarks/baselines/no_ai_retry.py`) executes first; `rules_only` and `rules_llm` plug into `benchmarks/run.py` in Phases 3–4.
+---
+
+## 1. Precise Metric Definitions
+
+- **Heal Success Rate:** Fraction of valid mutated cases (`valid_sanity == True`) where the proposed locator passes all 6 deterministic Playwright validation gates **and** matches the ground-truth element (`[data-sentinel-gt="<mutation_id>"]`).
+- **False-Heal Rate:** Fraction of cases where a locator passes syntactic/visibility checks or is emitted as a heal, yet targets the **wrong** DOM node (`!= [data-sentinel-gt]`). Target is `~0%`.
+- **Abstention Rate:** Fraction of cases where an agent explicitly withholds an automated fix (`DecisionAction.ABSTAIN` or `HUMAN_REVIEW`, or `rules_only` triage marking a case `ambiguous`) because confidence is below threshold or deterministic signals conflict.
+- **`n/a` vs. `not yet measured`:**
+  - **`n/a`** is shown when a metric does not apply to a baseline by design (e.g., `No-AI Retry` never decides/abstains—it either recovers the original selector or fails; `Majority-Class` only predicts triage labels and never heals).
+  - **`not yet measured`** is shown when a baseline or provider has not yet been executed in the current build phase.
+- **Triage Accuracy & Macro F1:** Evaluated separately on the **dev split** (used to author general heuristics) and the **held-out split** (never used during rule tuning).
+- **LLM-Routing Rate:** Share of triage cases where deterministic rules were absent or conflicted, triggering an `LLMAdapter` call.
+- **Confidence Calibration (ECE):** Expected Calibration Error across 10 uniform confidence bins (`|empirical_accuracy - avg_confidence|` weighted by bin count).
+
+---
+
+## 2. Phase 2–4 Suites
+
+- **Locator Healing Suite (`benchmarks/datasets/healing_seed_cases.py`):**
+  - **Phase 2:** 21 deterministic cases (3 per Chaos DOM Mutator type across `login.html`, `inventory.html`, `cart.html`, `checkout_step_one.html`) with `verify_mutation_sanity()` enforcing that `original_locator` fails (`count == 0`) while `[data-sentinel-gt]` exists (`count == 1`).
+  - **Phase 4 Expansion Plan (`>= 100` cases):** Expand systematically across all 7 mutation types (~15 cases each = 105 total), covering multi-page flows (`login`, `inventory`, `cart`, `checkout_step_one`, `checkout_step_two`), multiple sibling product cards (e.g. Backpack vs. Bike Light vs. Bolt T-Shirt to stress-test false-heal risk), and adversarial DOM injection payloads, plus a `0.50`–`0.95` confidence threshold sweep.
+- **Failure Triage Suite (`benchmarks/datasets/triage_cases.py`):**
+  - **Phase 3:** 56 synthetic/fault-injected labeled failures across all 7 categories (`locator`, `backend`, `environment`, `data`, `assertion`, `product_defect`, `flaky`), split into **21 dev** (3/category) and **35 held-out** (5/category), including ambiguous conflicts, simulated missing/late `order.confirmed` event fixtures, and adversarial DOM/console prompt-injection cases.
+- **Risk Selection Replay (Phase 6):** Measures suite time saved % vs. escape rate on historical diff/failure traces.
+- **Test Generation Quality (Phase 7):** Measures app-pass rate, mutated-build kill rate, and duplicate similarity.

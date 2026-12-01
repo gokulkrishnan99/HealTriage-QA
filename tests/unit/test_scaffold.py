@@ -289,7 +289,9 @@ def test_required_files_exist_and_non_empty() -> None:
         "docs/design-decisions/ADR-004-chaos-dom-mutator-and-reproducible-benchmarks.md",
         "docs/design-decisions/ADR-005-untrusted-dom-prompt-injection-and-redaction.md",
         "docs/design-decisions/ADR-006-versioned-prompts-and-explainability-contract.md",
+        "docs/design-decisions/ADR-007-pluggable-embeddings-hash-vs-sentence-transformers.md",
         "prompts/README.md",
+        "prompts/triage_v1.md",
         "benchmarks/README.md",
         "dashboards/README.md",
     ]
