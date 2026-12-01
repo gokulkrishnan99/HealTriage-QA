@@ -13,15 +13,22 @@
           <div class="inventory_item_name">Sauce Labs Backpack</div>
           <div class="item_pricebar">
             <div class="inventory_item_price">$29.99</div>
-            <button class="btn btn_secondary btn_small cart_button" data-test="remove-sauce-labs-backpack" id="remove-sauce-labs-backpack" name="remove-sauce-labs-backpack">Remove</button>
+            <button type="button" class="btn btn_secondary btn_small cart_button" data-test="remove-sauce-labs-backpack" id="remove-sauce-labs-backpack" name="remove-sauce-labs-backpack" data-sentinel-action="click_remove_backpack">Remove</button>
           </div>
         </div>
       </div>
     </div>
     <div class="cart_footer">
-      <button class="btn btn_secondary back btn_medium" data-test="continue-shopping" id="continue-shopping" name="continue-shopping">Continue Shopping</button>
-      <button class="btn btn_action btn_medium checkout_button" data-test="checkout" id="checkout" name="checkout">Checkout</button>
+      <button type="button" class="btn btn_secondary back btn_medium" data-test="continue-shopping" id="continue-shopping" name="continue-shopping" data-sentinel-action="click_continue_shopping">Continue Shopping</button>
+      <button type="button" class="btn btn_action btn_medium checkout_button" data-test="checkout" id="checkout" name="checkout" data-sentinel-action="click_checkout">Checkout</button>
     </div>
   </div>
+  <div id="sentinel-action-log" data-last-action="">none</div>
+  <script>
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-sentinel-action]");
+      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+    });
+  </script>
 </body>
 </html>

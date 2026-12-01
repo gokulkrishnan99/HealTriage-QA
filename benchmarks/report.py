@@ -15,8 +15,11 @@ BENCHMARK_END_MARKER = "<!-- BENCHMARK_TABLE_END -->"
 _BASELINE_ROWS: tuple[tuple[str, str, bool, bool, bool], ...] = (
     ("majority_class:none", "Majority-Class (Triage Floor)", True, False, False),
     ("no_ai_retry:none", "No-AI Retry (Heal Floor)", False, True, False),
-    ("rules_only:none", "Rules-Only", True, True, True),
-    ("rules_llm:mock", "Rules + Mock LLM (CI)", True, True, True),
+    ("dom_similarity_only:none", "DOM-Similarity Only (No Emb/LLM)", False, True, True),
+    ("embeddings_only:hash", "Embeddings Only (HashEmbedder)", False, True, True),
+    ("rules_only:none", "Rules-Only (Triage)", True, False, True),
+    ("rules_llm:mock", "Rules + Mock LLM (Pipeline Validation)", True, True, True),
+    ("rules_llm_wrong_mock:mock_wrong", "Wrong-LLM Gate Stress Test (Mock)", False, True, True),
     ("rules_llm:ollama", "Rules + Ollama (Local)", True, True, True),
     ("rules_llm:anthropic", "Rules + Anthropic Claude", True, True, True),
 )
@@ -38,8 +41,13 @@ def _format_heal(summary: BaselineSummary, supported: bool) -> tuple[str, str]:
         return "n/a", "n/a"
     if summary.heal_success_rate is None:
         return "not yet measured", "not yet measured"
+    held = (
+        f" / Held-out {summary.heal_heldout_success_rate * 100:.1f}%"
+        if summary.heal_heldout_success_rate is not None
+        else ""
+    )
     heal_col = (
-        f"{summary.heal_success_rate * 100:.1f}% "
+        f"{summary.heal_success_rate * 100:.1f}%{held} "
         f"({summary.valid_sanity_cases}/{summary.total_cases} valid)"
     )
     false_heal = (
@@ -53,12 +61,24 @@ def _format_abstention(summary: BaselineSummary, supported: bool) -> str:
         return "n/a"
     if summary.abstention_rate is None:
         return "not yet measured"
+    if summary.correct_abstention_rate is not None:
+        return (
+            f"{summary.abstention_rate * 100:.1f}% "
+            f"(Impos {summary.correct_abstention_rate * 100:.0f}%)"
+        )
     return f"{summary.abstention_rate * 100:.1f}%"
 
 
 def _format_risk(summary: BaselineSummary) -> str:
     if summary.risk_time_saved_pct is None or summary.risk_escape_rate is None:
-        if summary.baseline_name in {"majority_class", "no_ai_retry"}:
+        if summary.baseline_name in {
+            "majority_class",
+            "no_ai_retry",
+            "dom_similarity_only",
+            "embeddings_only",
+            "rules_only",
+            "rules_llm_wrong_mock",
+        }:
             return "n/a"
         return "not yet measured"
     return f"{summary.risk_time_saved_pct:.1f}% / {summary.risk_escape_rate * 100:.1f}%"
@@ -81,7 +101,17 @@ def render_readme_benchmark_table(results: Mapping[str, BaselineSummary]) -> str
             false_col = "n/a" if not has_heal else "not yet measured"
             abstain_col = "n/a" if not has_abstain else "not yet measured"
             risk_col = (
-                "n/a" if key in {"majority_class:none", "no_ai_retry:none"} else "not yet measured"
+                "n/a"
+                if key
+                in {
+                    "majority_class:none",
+                    "no_ai_retry:none",
+                    "dom_similarity_only:none",
+                    "embeddings_only:hash",
+                    "rules_only:none",
+                    "rules_llm_wrong_mock:mock_wrong",
+                }
+                else "not yet measured"
             )
             perf_col = "not yet measured"
             lines.append(

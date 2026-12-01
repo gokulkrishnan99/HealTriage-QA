@@ -11,6 +11,7 @@ from benchmarks.baselines.triage_baselines import (
     run_rules_llm_triage_baseline,
     run_rules_only_triage_baseline,
 )
+from benchmarks.datasets.healing_full_cases import get_full_healing_cases
 from benchmarks.datasets.healing_seed_cases import get_seed_healing_cases
 from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.metrics import (
@@ -148,7 +149,7 @@ def test_benchmark_store_and_readme_report(tmp_path: Path) -> None:
     assert "0.0% (1/1 valid)" in table
     assert "| **No-AI Retry (Heal Floor)** | n/a |" in table
     assert "| n/a |" in table
-    assert "**Rules + Mock LLM (CI)** | not yet measured" in table
+    assert "**Rules + Mock LLM (Pipeline Validation)** | not yet measured" in table
 
     sweep_md = render_threshold_sweep_table(summary)
     assert "| 0.85 |" in sweep_md
@@ -199,3 +200,23 @@ def test_calibration_ece_and_triage_dataset_splits() -> None:
     assert (rules_only.triage_heldout_macro_f1 or 0.0) > (maj.triage_heldout_macro_f1 or 0.0)
     assert (rules_llm.llm_routing_rate or 0.0) > 0.0
     assert (rules_llm.llm_routing_rate or 1.0) < 0.6
+
+
+def test_full_healing_dataset_invariants() -> None:
+    cases = get_full_healing_cases()
+    assert len(cases) == 120
+    ids = [c.case_id for c in cases]
+    assert len(ids) == len(set(ids))
+
+    dev_cases = [c for c in cases if c.split == "dev"]
+    held_cases = [c for c in cases if c.split == "held_out"]
+    assert len(dev_cases) == 36
+    assert len(held_cases) == 84
+
+    impos = [c for c in cases if c.is_impossible]
+    decoys = [c for c in cases if c.is_decoy]
+    assert len(impos) >= 10
+    assert len(decoys) >= 10
+
+    for mtype in MutationType:
+        assert sum(1 for c in cases if c.mutation_type == mtype and not c.is_impossible) >= 10

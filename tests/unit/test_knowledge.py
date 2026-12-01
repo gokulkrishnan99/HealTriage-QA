@@ -13,7 +13,12 @@ from sentinel.knowledge import (
     SentenceTransformerEmbedder,
     create_embedder,
 )
-from sentinel.models import EvidencePointer, ExplainabilityRecord, FailureCategory
+from sentinel.models import (
+    ElementFingerprint,
+    EvidencePointer,
+    ExplainabilityRecord,
+    FailureCategory,
+)
 from sentinel.validation import PIIRedactor
 
 
@@ -113,3 +118,36 @@ def test_knowledge_store_persists_redacts_and_retrieves_similar_failures(
     assert fetched.decision == "locator"
     assert len(reloaded.list_decisions(agent_name="failure_triage")) == 1
     assert reloaded.get_decision("missing-id") is None
+
+    # Save and retrieve ElementFingerprint + enqueue human review
+    fp = ElementFingerprint(
+        role="button",
+        accessible_name="Login",
+        text="Login",
+        tag="input",
+        attributes={"id": "login-button", "data-test": "login-button"},
+    )
+    reloaded.save_fingerprint(
+        locator_key="#login-button",
+        page_name="login",
+        fingerprint=fp,
+        dom_snapshot="<form><input id='login-button' value='Login' /> email=qa@test.io</form>",
+    )
+    loaded_fp = reloaded.get_fingerprint(locator_key="#login-button", page_name="login")
+    assert loaded_fp is not None
+    assert loaded_fp[0].role == "button"
+    assert "qa@test.io" not in loaded_fp[1]
+    assert reloaded.get_fingerprint(locator_key="#missing", page_name="login") is None
+
+    rev = reloaded.enqueue_human_review(
+        decision_id="dec-heal-1",
+        test_id="test_login",
+        original_locator="#login-button",
+        proposed_locator="role=button[name='Login']",
+        confidence=0.72,
+        patch_text="--- a/login.py\n+++ b/login.py",
+        reason="confidence 0.72 < 0.85",
+    )
+    reviews = reloaded.list_human_reviews()
+    assert len(reviews) == 1
+    assert reviews[0].review_id == rev.review_id

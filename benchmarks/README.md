@@ -22,9 +22,8 @@ Run `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows; Mock LLM de
 
 ## 2. Phase 2–4 Suites
 
-- **Locator Healing Suite (`benchmarks/datasets/healing_seed_cases.py`):**
-  - **Phase 2:** 21 deterministic cases (3 per Chaos DOM Mutator type across `login.html`, `inventory.html`, `cart.html`, `checkout_step_one.html`) with `verify_mutation_sanity()` enforcing that `original_locator` fails (`count == 0`) while `[data-sentinel-gt]` exists (`count == 1`).
-  - **Phase 4 Expansion Plan (`>= 100` cases):** Expand systematically across all 7 mutation types (~15 cases each = 105 total), covering multi-page flows (`login`, `inventory`, `cart`, `checkout_step_one`, `checkout_step_two`), multiple sibling product cards (e.g. Backpack vs. Bike Light vs. Bolt T-Shirt to stress-test false-heal risk), and adversarial DOM injection payloads, plus a `0.50`–`0.95` confidence threshold sweep.
+- **Locator Healing Suite (`benchmarks/datasets/healing_full_cases.py`):**
+  - **Phase 4 (`120` cases):** `36` dev + `84` held-out across all 7 Chaos DOM Mutator types and 4 SauceDemo replay pages (`login.html`, `inventory.html`, `cart.html`, `checkout_step_one.html`), including **`12` decoy + adversarial prompt-injection cases** and **`10` impossible (removed-element) cases** where the correct action is `ABSTAIN`. Every case runs `verify_mutation_sanity()` (or removal sanity) plus the 6-point `LocatorValidationGate` in headless Chromium (`offline_html_replay` mode), and sweeps thresholds `0.50`–`0.95`.
 - **Failure Triage Suite (`benchmarks/datasets/triage_cases.py`):**
   - **Phase 3:** 56 synthetic/fault-injected labeled failures across all 7 categories (`locator`, `backend`, `environment`, `data`, `assertion`, `product_defect`, `flaky`), split into **21 dev** (3/category) and **35 held-out** (5/category), including ambiguous conflicts, simulated missing/late `order.confirmed` event fixtures, and adversarial DOM/console prompt-injection cases.
 - **Risk Selection Replay (Phase 6):** Measures suite time saved % vs. escape rate on historical diff/failure traces.

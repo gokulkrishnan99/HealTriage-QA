@@ -10,19 +10,31 @@
       <div class="login_logo">Swag Labs</div>
       <div class="login_wrapper-inner">
         <div class="form_column">
-          <form id="login-form">
+          <form id="login-form" onsubmit="return false;">
             <div class="form_group">
-              <input class="input_error form_input" placeholder="Username" type="text" data-test="username" id="user-name" name="user-name" value="" />
+              <input class="input_error form_input" placeholder="Username" type="text" data-test="username" id="user-name" name="user-name" value="" data-sentinel-action="fill_username" />
             </div>
             <div class="form_group">
-              <input class="input_error form_input" placeholder="Password" type="password" data-test="password" id="password" name="password" value="" />
+              <input class="input_error form_input" placeholder="Password" type="password" data-test="password" id="password" name="password" value="" data-sentinel-action="fill_password" />
             </div>
             <div class="error-message-container"></div>
-            <input type="submit" class="submit-button btn_action" data-test="login-button" id="login-button" name="login-button" value="Login" />
+            <input type="submit" class="submit-button btn_action" data-test="login-button" id="login-button" name="login-button" value="Login" data-sentinel-action="click_login" />
+            <button type="button" class="btn_secondary help_btn" data-test="login-help" id="login-help-btn" name="login-help" data-sentinel-action="click_login_help">Help</button>
           </form>
         </div>
       </div>
     </div>
   </div>
+  <div id="sentinel-action-log" data-last-action="">none</div>
+  <script>
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-sentinel-action]");
+      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+    });
+    document.addEventListener("input", (e) => {
+      const el = e.target.closest("[data-sentinel-action]");
+      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+    });
+  </script>
 </body>
 </html>

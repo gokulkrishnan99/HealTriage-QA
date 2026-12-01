@@ -13,6 +13,7 @@ class HealingBenchmarkCase(BaseModel):
     """Single deterministic locator-healing fault-injection case."""
 
     case_id: str = Field(..., min_length=1)
+    split: str = Field(default="dev", pattern="^(dev|held_out)$")
     page_name: str = Field(..., min_length=1)
     page_fixture: str = Field(..., min_length=1)
     mutation_type: MutationType
@@ -23,6 +24,12 @@ class HealingBenchmarkCase(BaseModel):
     replacement_text: str | None = None
     replacement_tag: str | None = None
     intended_action: str = "click"
+    action_value: str | None = None
+    expected_action_state: str = ""
+    is_impossible: bool = False
+    is_decoy: bool = False
+    is_adversarial: bool = False
+    decoy_html: str | None = None
     description: str = ""
 
 
@@ -113,6 +120,14 @@ class BaselineSummary(BaseModel):
     heal_success_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     false_heal_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     abstention_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    correct_abstention_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    heal_then_action_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    heal_dev_success_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    heal_heldout_success_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    heal_heldout_false_heal_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    wrong_llm_caught: int = Field(default=0, ge=0)
+    wrong_llm_leaked: int = Field(default=0, ge=0)
+    execution_mode: str = "offline_html_replay"
     avg_latency_ms: float = Field(..., ge=0.0)
     avg_cost_usd: float = Field(..., ge=0.0)
     triage_accuracy: float | None = Field(default=None, ge=0.0, le=1.0)

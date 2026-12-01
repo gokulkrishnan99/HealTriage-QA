@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
+from benchmarks.baselines.healing_baselines import (
+    run_all_phase4_healing_baselines,
+    run_healing_baseline,
+)
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
 from benchmarks.baselines.triage_baselines import (
     build_triage_mock_adapter,
@@ -13,13 +18,17 @@ from benchmarks.baselines.triage_baselines import (
     run_rules_llm_triage_baseline,
     run_rules_only_triage_baseline,
 )
-from benchmarks.datasets.healing_seed_cases import get_seed_healing_cases
+from benchmarks.datasets.healing_full_cases import get_full_healing_cases
 from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.report import render_threshold_sweep_table, update_readme_results
 from benchmarks.schemas import BaselineSummary
 from benchmarks.storage import BenchmarkStore
+from sentinel.agents import RankingMode
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+_LOCAL_BROWSERS = REPO_ROOT / ".local-tools" / "playwright-browsers"
+if _LOCAL_BROWSERS.is_dir():
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(_LOCAL_BROWSERS))
 
 
 def _print_triage_summary(summary: BaselineSummary) -> None:
@@ -34,15 +43,33 @@ def _print_triage_summary(summary: BaselineSummary) -> None:
         f"ece={summary.triage_ece:.4f} avg_latency={summary.avg_latency_ms:.2f}ms "
         f"avg_cost=${summary.avg_cost_usd:.4f}"
     )
-    print("  Per-category (held-out):")
-    for row in held.per_category:
-        print(
-            f"    {row.category:<15} support={row.support} "
-            f"P={row.precision:.3f} R={row.recall:.3f} F1={row.f1:.3f}"
-        )
-    print(f"  Confusion matrix labels={held.labels}:")
-    for idx, row_counts in enumerate(held.confusion_matrix):
-        print(f"    {held.labels[idx]:<15} {row_counts}")
+
+
+def _print_heal_summary(summary: BaselineSummary) -> None:
+    dev_h = (summary.heal_dev_success_rate or 0.0) * 100.0
+    held_h = (summary.heal_heldout_success_rate or 0.0) * 100.0
+    impos = (
+        f"{summary.correct_abstention_rate * 100:.1f}%"
+        if summary.correct_abstention_rate is not None
+        else "n/a"
+    )
+    hta = (
+        f"{summary.heal_then_action_rate * 100:.1f}%"
+        if summary.heal_then_action_rate is not None
+        else "n/a"
+    )
+    abst = f"{summary.abstention_rate * 100:.1f}%" if summary.abstention_rate is not None else "n/a"
+    print(
+        f"[heal] baseline={summary.baseline_name} provider={summary.provider} "
+        f"mode={summary.execution_mode} cases={summary.total_cases} "
+        f"valid_sanity={summary.valid_sanity_cases} "
+        f"heal={(summary.heal_success_rate or 0.0) * 100:.1f}% "
+        f"(dev={dev_h:.1f}%, held_out={held_h:.1f}%) "
+        f"false_heal={(summary.false_heal_rate or 0.0) * 100:.1f}% "
+        f"abstention={abst} impos_abstain={impos} heal_then_act={hta} "
+        f"wrong_caught={summary.wrong_llm_caught} wrong_leaked={summary.wrong_llm_leaked} "
+        f"avg_latency={summary.avg_latency_ms:.2f}ms"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--baseline",
         default="all",
-        choices=["all", "no_ai_retry", "triage"],
+        choices=["all", "no_ai_retry", "healing-dev", "healing", "triage"],
         help="Baseline group to execute (default: all)",
     )
     parser.add_argument(
@@ -81,18 +108,39 @@ def main(argv: list[str] | None = None) -> int:
     db_path = REPO_ROOT / "data" / "benchmarks.db"
     store = BenchmarkStore(results_dir=results_dir, db_path=db_path)
 
-    if args.baseline in {"all", "no_ai_retry"}:
-        heal_cases = get_seed_healing_cases()
-        heal_summary = run_no_ai_retry_baseline(heal_cases, pages_dir=pages_dir, provider="none")
-        json_path = store.save(heal_summary)
-        print(
-            f"[heal] baseline={heal_summary.baseline_name} cases={heal_summary.total_cases} "
-            f"valid_sanity={heal_summary.valid_sanity_cases} "
-            f"heal_rate={(heal_summary.heal_success_rate or 0.0) * 100:.1f}% "
-            f"false_heal={(heal_summary.false_heal_rate or 0.0) * 100:.1f}% "
-            f"abstention=n/a avg_latency={heal_summary.avg_latency_ms:.2f}ms saved={json_path}"
+    if args.baseline == "healing-dev":
+        heal_cases = get_full_healing_cases()
+        dev_res = run_healing_baseline(
+            heal_cases,
+            pages_dir=pages_dir,
+            prompts_dir=prompts_dir,
+            baseline_name="dom_similarity_only_dev",
+            provider="none",
+            ranking_mode=RankingMode.DOM_SIMILARITY_ONLY,
+            split_filter="dev",
         )
-        print(render_threshold_sweep_table(heal_summary))
+        _print_heal_summary(dev_res)
+        return 0
+
+    if args.baseline in {"all", "no_ai_retry", "healing"}:
+        heal_cases = get_full_healing_cases()
+        no_ai = run_no_ai_retry_baseline(heal_cases, pages_dir=pages_dir, provider="none")
+        store.save(no_ai)
+        _print_heal_summary(no_ai)
+
+    if args.baseline in {"all", "healing"}:
+        heal_cases = get_full_healing_cases()
+        heal_results = run_all_phase4_healing_baselines(
+            heal_cases, pages_dir=pages_dir, prompts_dir=prompts_dir
+        )
+        for key, summary in heal_results.items():
+            # Store triage + healing combined under rules_llm:mock later if all ran
+            if key != "rules_llm:mock" or args.baseline == "healing":
+                store.save(summary)
+            _print_heal_summary(summary)
+        print(render_threshold_sweep_table(heal_results["rules_llm:mock"]))
+    else:
+        heal_results = {}
 
     if args.baseline in {"all", "triage"}:
         triage_cases = get_triage_benchmark_cases()
@@ -111,15 +159,34 @@ def main(argv: list[str] | None = None) -> int:
             mock_llm = build_triage_mock_adapter(
                 triage_cases, prompts_dir=prompts_dir, events_file=events_file
             )
-            rules_llm = run_rules_llm_triage_baseline(
+            rules_llm_triage = run_rules_llm_triage_baseline(
                 triage_cases,
                 llm=mock_llm,
                 provider="mock",
                 prompts_dir=prompts_dir,
                 events_file=events_file,
             )
-            store.save(rules_llm)
-            _print_triage_summary(rules_llm)
+            # Merge Phase 4 healing metrics into unified rules_llm:mock summary when both ran
+            if "rules_llm:mock" in heal_results:
+                h = heal_results["rules_llm:mock"]
+                rules_llm_triage = rules_llm_triage.model_copy(
+                    update={
+                        "total_cases": h.total_cases,
+                        "valid_sanity_cases": h.valid_sanity_cases,
+                        "heal_success_rate": h.heal_success_rate,
+                        "false_heal_rate": h.false_heal_rate,
+                        "abstention_rate": h.abstention_rate,
+                        "correct_abstention_rate": h.correct_abstention_rate,
+                        "heal_then_action_rate": h.heal_then_action_rate,
+                        "heal_dev_success_rate": h.heal_dev_success_rate,
+                        "heal_heldout_success_rate": h.heal_heldout_success_rate,
+                        "heal_heldout_false_heal_rate": h.heal_heldout_false_heal_rate,
+                        "execution_mode": h.execution_mode,
+                        "threshold_sweep": h.threshold_sweep,
+                    }
+                )
+            store.save(rules_llm_triage)
+            _print_triage_summary(rules_llm_triage)
 
     if args.update_readme:
         latest = store.load_latest()

@@ -6,6 +6,13 @@ from sentinel.agents.event_plugin import (
     EventEvidenceStatus,
     SimulatedEventEvidenceProvider,
 )
+from sentinel.agents.healing import (
+    DOMCandidate,
+    HealRequest,
+    LLMHealRerankOutput,
+    LocatorHealingAgent,
+    RankingMode,
+)
 from sentinel.agents.triage import (
     FailureTriageAgent,
     LLMTriageOutput,
@@ -15,11 +22,16 @@ from sentinel.agents.triage import (
 )
 
 __all__ = [
+    "DOMCandidate",
     "EventEvidence",
     "EventEvidenceProvider",
     "EventEvidenceStatus",
     "FailureTriageAgent",
+    "HealRequest",
+    "LLMHealRerankOutput",
     "LLMTriageOutput",
+    "LocatorHealingAgent",
+    "RankingMode",
     "RuleEvaluation",
     "RulesTriageClassifier",
     "SimulatedEventEvidenceProvider",

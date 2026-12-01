@@ -12,22 +12,26 @@
 
 ## 2. Benchmark Results (`make benchmark`)
 
-> All metrics below are generated reproducibly by `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows) across the fault-injection harness. Rows/cells not yet run display `not yet measured`, and metrics that do not apply to a baseline display `n/a` (definitions in [benchmarks/README.md](benchmarks/README.md)). Triage labels are synthetic/fault-injected (`21` dev / `35` held-out), so triage metrics are **indicative, not general**. Zero numbers are fabricated.
+> All metrics below are generated reproducibly by `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows) across the fault-injection harness. Rows/cells not yet run display `not yet measured`, and metrics that do not apply to a baseline display `n/a` (definitions in [benchmarks/README.md](benchmarks/README.md)). Triage labels are synthetic/fault-injected (`21` dev / `35` held-out), so triage metrics are **indicative, not general**. **Important:** `Rules + Mock LLM (CI)` measures **pipeline validation and routing with a deterministic mock LLM, not real-model capability**. Also note that Phase 3 triage ECE rose from `0.1614` (`rules_only`) to `0.1783` (`rules_llm:mock`), which is tracked as a known calibration weakness to examine on real Anthropic/Ollama runs. Zero numbers are fabricated.
 
 <!-- BENCHMARK_TABLE_START -->
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% (21/21 valid) | 0.0% | n/a | n/a | 2.71 ms / $0.0000 |
-| **Rules-Only** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | not yet measured | not yet measured | 37.5% | not yet measured | 0.13 ms / $0.0000 |
-| **Rules + Mock LLM (CI)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | not yet measured | not yet measured | 0.0% | not yet measured | 0.22 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 5.55 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 94.83 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 92.84 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.18 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | not yet measured | 0.30 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 98.24 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
 
-### Baseline Suite Stability (5x Consecutive SauceDemo E2E Runs)
+### Baseline Suite Stability (5x Consecutive SauceDemo E2E Runs — Live Site)
 - **Pre-fix (synchronous `.is_visible()`):** 2/5 full suite passes (`47/50` test executions, `6.0%` flake rate; `test_complete_checkout_smoke` intermittently failed immediately after `finish_checkout()`).
 - **Post-fix (Playwright auto-waiting `wait_for` + web-first `expect(...)`):** **5/5 full suite passes (`50/50` test executions, `0.0%` flake rate)**.
+- **Offline Replay vs. Live Runs:** The 120-case healing benchmark runs deterministically in `offline_html_replay` mode against saved SauceDemo HTML snapshots (`benchmarks/fixtures/pages/`); the E2E suite runs live against `https://www.saucedemo.com`.
 
 ---
 
@@ -99,7 +103,7 @@ AI cannot safely replace deterministic assertions or understand full product red
 | **1** | Playwright + Pytest + Allure SauceDemo suite, Docker, CI baseline | Complete |
 | **2** | Chaos DOM Mutator + evaluation harness skeleton + Mock LLM | Complete |
 | **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Complete |
-| **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Pending |
+| **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Complete |
 | **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report | Pending |
 | **6** | Risk-Based Test Selection Agent + replay benchmark | Pending |
 | **7** | Test Generation + Review Agent + mutation check + PR automation | Pending |

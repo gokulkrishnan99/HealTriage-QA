@@ -539,3 +539,21 @@ def verify_mutation_sanity(page: Page, ground_truth: MutationGroundTruth) -> Mut
         valid=valid,
         detail="; ".join(details) if details else "ok",
     )
+
+
+def remove_element_from_html(html: str, selector: str) -> str:
+    """Remove the first element matching ``selector`` to create an impossible-heal case."""
+    root = _parse_html(html)
+    node = _find_first_matching(root, selector)
+    if node is None:
+        raise ValueError(f"Target selector {selector!r} not found for removal")
+    if node.parent is not None:
+        node.parent.children.remove(node)
+    return root.to_html()
+
+
+def inject_decoy_into_html(html: str, decoy_html: str) -> str:
+    """Inject a decoy element snippet before ``</body>`` to stress false-heal resistance."""
+    if "</body>" in html:
+        return html.replace("</body>", f"{decoy_html}\n</body>", 1)
+    return html + decoy_html

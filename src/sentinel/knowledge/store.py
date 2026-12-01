@@ -13,8 +13,23 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from sentinel.knowledge.embeddings import EmbeddingBackend, HashEmbedder
-from sentinel.models import ExplainabilityRecord, FailureCategory
+from sentinel.models import ElementFingerprint, ExplainabilityRecord, FailureCategory
 from sentinel.validation.sanitizer import PIIRedactor
+
+
+class HumanReviewItem(BaseModel):
+    """Queued low-confidence heal proposal awaiting human approval."""
+
+    review_id: str = Field(..., min_length=1)
+    decision_id: str = Field(..., min_length=1)
+    test_id: str = Field(..., min_length=1)
+    original_locator: str = Field(..., min_length=1)
+    proposed_locator: str | None = None
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    patch_text: str = ""
+    reason: str = Field(..., min_length=1)
+    status: str = "pending"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class StoredFailure(BaseModel):
@@ -107,6 +122,34 @@ class KnowledgeStore:
                     decision_id TEXT NOT NULL,
                     accepted INTEGER NOT NULL,
                     reviewer_note TEXT DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS element_fingerprints (
+                    locator_key TEXT NOT NULL,
+                    page_name TEXT NOT NULL,
+                    fingerprint_json TEXT NOT NULL,
+                    dom_snapshot TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (locator_key, page_name)
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS human_review_queue (
+                    review_id TEXT PRIMARY KEY,
+                    decision_id TEXT NOT NULL,
+                    test_id TEXT NOT NULL,
+                    original_locator TEXT NOT NULL,
+                    proposed_locator TEXT,
+                    confidence REAL NOT NULL,
+                    patch_text TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    status TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 )
                 """
@@ -253,3 +296,120 @@ class KnowledgeStore:
                     (limit,),
                 ).fetchall()
         return [ExplainabilityRecord.model_validate(json.loads(str(r[0]))) for r in rows]
+
+    def save_fingerprint(
+        self,
+        *,
+        locator_key: str,
+        page_name: str,
+        fingerprint: ElementFingerprint,
+        dom_snapshot: str,
+    ) -> None:
+        """Persist a last-known-good ElementFingerprint and redacted DOM snapshot."""
+        clean_dom, _ = self.redactor.redact_text(dom_snapshot)
+        now_iso = datetime.now(UTC).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO element_fingerprints (
+                    locator_key, page_name, fingerprint_json, dom_snapshot, updated_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    locator_key,
+                    page_name,
+                    fingerprint.model_dump_json(),
+                    clean_dom,
+                    now_iso,
+                ),
+            )
+            conn.commit()
+
+    def get_fingerprint(
+        self,
+        *,
+        locator_key: str,
+        page_name: str,
+    ) -> tuple[ElementFingerprint, str] | None:
+        """Load the stored ``(ElementFingerprint, dom_snapshot)`` for a locator/page."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT fingerprint_json, dom_snapshot FROM element_fingerprints "
+                "WHERE locator_key = ? AND page_name = ?",
+                (locator_key, page_name),
+            ).fetchone()
+        if row is None:
+            return None
+        fp = ElementFingerprint.model_validate(json.loads(str(row[0])))
+        return fp, str(row[1])
+
+    def enqueue_human_review(
+        self,
+        *,
+        decision_id: str,
+        test_id: str,
+        original_locator: str,
+        proposed_locator: str | None,
+        confidence: float,
+        patch_text: str,
+        reason: str,
+    ) -> HumanReviewItem:
+        """Create a pending human-review record for a low-confidence heal proposal."""
+        item = HumanReviewItem(
+            review_id=f"rev-{uuid.uuid4().hex[:10]}",
+            decision_id=decision_id,
+            test_id=test_id,
+            original_locator=original_locator,
+            proposed_locator=proposed_locator,
+            confidence=confidence,
+            patch_text=patch_text,
+            reason=reason,
+        )
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO human_review_queue (
+                    review_id, decision_id, test_id, original_locator, proposed_locator,
+                    confidence, patch_text, reason, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item.review_id,
+                    item.decision_id,
+                    item.test_id,
+                    item.original_locator,
+                    item.proposed_locator,
+                    item.confidence,
+                    item.patch_text,
+                    item.reason,
+                    item.status,
+                    item.created_at.isoformat(),
+                ),
+            )
+            conn.commit()
+        return item
+
+    def list_human_reviews(self, *, limit: int = 50) -> list[HumanReviewItem]:
+        """List queued human-review heal items ordered newest first."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT review_id, decision_id, test_id, original_locator, proposed_locator, "
+                "confidence, patch_text, reason, status, created_at "
+                "FROM human_review_queue ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            HumanReviewItem(
+                review_id=str(r[0]),
+                decision_id=str(r[1]),
+                test_id=str(r[2]),
+                original_locator=str(r[3]),
+                proposed_locator=str(r[4]) if r[4] is not None else None,
+                confidence=float(r[5]),
+                patch_text=str(r[6]),
+                reason=str(r[7]),
+                status=str(r[8]),
+                created_at=datetime.fromisoformat(str(r[9])),
+            )
+            for r in rows
+        ]

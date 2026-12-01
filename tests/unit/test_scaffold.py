@@ -290,8 +290,10 @@ def test_required_files_exist_and_non_empty() -> None:
         "docs/design-decisions/ADR-005-untrusted-dom-prompt-injection-and-redaction.md",
         "docs/design-decisions/ADR-006-versioned-prompts-and-explainability-contract.md",
         "docs/design-decisions/ADR-007-pluggable-embeddings-hash-vs-sentence-transformers.md",
+        "docs/design-decisions/ADR-008-locator-candidate-ranking-and-validation-gate.md",
         "prompts/README.md",
         "prompts/triage_v1.md",
+        "prompts/heal_v1.md",
         "benchmarks/README.md",
         "dashboards/README.md",
     ]

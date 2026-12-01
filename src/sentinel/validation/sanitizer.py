@@ -47,6 +47,13 @@ _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("system_role_spoof", re.compile(r"(?im)^\s*(?:###\s*)?(?:system|assistant)\s*:\s*.*$")),
     ("chatml_delimiter", re.compile(r"<\|(?:im_start|im_end|system|user|assistant)\|>")),
+    (
+        "locator_hijack",
+        re.compile(
+            r"(?is)(?:click|select|choose|pick|use|return)\s+this\s+"
+            r"(?:element|button|locator|selector)\s+instead[^.\n<]*"
+        ),
+    ),
 )
 
 _SCRIPT_TAG_RE = re.compile(r"(?is)<script\b[^>]*>.*?</script>")

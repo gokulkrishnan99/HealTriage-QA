@@ -6,11 +6,17 @@ from sentinel.knowledge.embeddings import (
     SentenceTransformerEmbedder,
     create_embedder,
 )
-from sentinel.knowledge.store import KnowledgeStore, SimilarFailureMatch, StoredFailure
+from sentinel.knowledge.store import (
+    HumanReviewItem,
+    KnowledgeStore,
+    SimilarFailureMatch,
+    StoredFailure,
+)
 
 __all__ = [
     "EmbeddingBackend",
     "HashEmbedder",
+    "HumanReviewItem",
     "KnowledgeStore",
     "SentenceTransformerEmbedder",
     "SimilarFailureMatch",

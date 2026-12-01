@@ -191,6 +191,14 @@ class ElementFingerprint(BaseModel):
     bounding_box: dict[str, float] | None = None
 
 
+class RejectedCandidate(BaseModel):
+    """Candidate locator considered and rejected during healing."""
+
+    locator: str = Field(..., min_length=1)
+    score: float = Field(default=0.0, ge=0.0, le=1.0)
+    reason: str = Field(..., min_length=1)
+
+
 class HealDecision(BaseModel):
     """Structured output of the Locator Healing Agent after validation gating."""
 
@@ -200,8 +208,16 @@ class HealDecision(BaseModel):
     rationale: str = Field(..., min_length=1)
     validation_gate: ValidationGateResult
     action: DecisionAction
+    rejected_candidates: list[RejectedCandidate] = Field(default_factory=list)
+    human_review_required: bool = False
     git_diff_patch: str | None = None
+    patch_file_path: str | None = None
     explainability: ExplainabilityRecord
+
+    @property
+    def new_locator(self) -> str | None:
+        """Alias for ``proposed_locator`` matching Phase 4 specification."""
+        return self.proposed_locator
 
 
 class RiskTestItem(BaseModel):
