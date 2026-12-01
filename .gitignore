@@ -31,6 +31,8 @@ data/*.db
 data/*.sqlite
 data/*.faiss
 data/*.pkl
+data/*.html
+data/*.jsonl
 .env
 .env.local
 *.key

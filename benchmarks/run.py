@@ -15,6 +15,7 @@ from benchmarks.baselines.healing_baselines import (
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
 from benchmarks.baselines.triage_baselines import (
     build_triage_mock_adapter,
+    run_kafka_event_triage_slice,
     run_majority_class_triage_baseline,
     run_rules_llm_triage_baseline,
     run_rules_only_triage_baseline,
@@ -95,7 +96,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--baseline",
         default="all",
-        choices=["all", "no_ai_retry", "healing-dev", "healing", "healing-live", "triage"],
+        choices=[
+            "all",
+            "no_ai_retry",
+            "healing-dev",
+            "healing",
+            "healing-live",
+            "triage",
+            "triage-kafka",
+        ],
         help="Baseline group to execute (default: all)",
     )
     parser.add_argument(
@@ -214,6 +223,33 @@ def main(argv: list[str] | None = None) -> int:
                 )
             store.save(rules_llm_triage)
             _print_triage_summary(rules_llm_triage)
+
+    if args.baseline in {"all", "triage-kafka"}:
+        kafka_rules = run_kafka_event_triage_slice(prompts_dir=prompts_dir, use_mock_llm=False)
+        store.save(kafka_rules)
+        held_kr = kafka_rules.triage_heldout_metrics
+        assert held_kr is not None
+        print(
+            f"[triage-kafka] baseline={kafka_rules.baseline_name} "
+            f"mode={kafka_rules.execution_mode} "
+            f"cases={kafka_rules.total_cases} acc={held_kr.accuracy * 100:.1f}% "
+            f"f1={held_kr.macro_f1 * 100:.1f}% "
+            f"llm_route={(kafka_rules.llm_routing_rate or 0) * 100:.1f}% "
+            f"ece={kafka_rules.triage_ece:.4f}"
+        )
+        if args.provider == "mock":
+            kafka_llm = run_kafka_event_triage_slice(prompts_dir=prompts_dir, use_mock_llm=True)
+            store.save(kafka_llm)
+            held_kl = kafka_llm.triage_heldout_metrics
+            assert held_kl is not None
+            print(
+                f"[triage-kafka] baseline={kafka_llm.baseline_name} "
+                f"mode={kafka_llm.execution_mode} "
+                f"cases={kafka_llm.total_cases} acc={held_kl.accuracy * 100:.1f}% "
+                f"f1={held_kl.macro_f1 * 100:.1f}% "
+                f"llm_route={(kafka_llm.llm_routing_rate or 0) * 100:.1f}% "
+                f"ece={kafka_llm.triage_ece:.4f}"
+            )
 
     if args.update_readme:
         latest = store.load_latest()

@@ -1,0 +1,318 @@
+"""Prometheus metrics collector reading directly from local SQLite stores.
+
+All exported metrics enforce strict low-cardinality label hygiene: selectors,
+URLs, error messages, stacktraces, and PII are never placed in metric labels.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from pathlib import Path
+
+from prometheus_client import CollectorRegistry, Gauge
+
+from sentinel.models import FailureCategory
+
+EXPORTED_METRIC_NAMES: frozenset[str] = frozenset(
+    {
+        "sentinel_tests_total",
+        "sentinel_test_pass_rate",
+        "sentinel_heals_total",
+        "sentinel_heal_success_rate",
+        "sentinel_false_heal_rate",
+        "sentinel_abstention_rate",
+        "sentinel_risk_score_trend",
+        "sentinel_failures_by_category_total",
+        "sentinel_flaky_tests_total",
+        "sentinel_decision_duration_ms",
+        "sentinel_test_debt_pending_reviews",
+        "sentinel_llm_cost_usd_total",
+        "sentinel_llm_tokens_total",
+    }
+)
+
+_SAFE_LABEL_RE = re.compile(r"^[a-zA-Z0-9_.:-]{1,48}$")
+_ALLOWED_OUTCOMES = frozenset({"healed", "false_heal", "abstained"})
+_ALLOWED_CATEGORIES = frozenset(cat.value for cat in FailureCategory)
+
+
+def sanitize_metric_label(value: str, *, default: str = "other") -> str:
+    """Restrict Prometheus labels to short, low-cardinality safe tokens."""
+    candidate = value.strip()
+    if "@" in candidate or "://" in candidate or "#" in candidate or "[" in candidate:
+        return default
+    if _SAFE_LABEL_RE.match(candidate):
+        return candidate
+    return default
+
+
+def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        (table_name,),
+    ).fetchone()
+    return row is not None
+
+
+def _read_knowledge_metrics(
+    knowledge_db: Path,
+) -> tuple[dict[str, int], dict[str, tuple[float, int]], int, dict[str, tuple[float, int, int]]]:
+    """Read failures, decision durations, pending reviews, and LLM token/cost sums."""
+    cat_counts: dict[str, int] = {cat: 0 for cat in _ALLOWED_CATEGORIES}
+    # agent_name -> (sum_ms, count)
+    dur_acc: dict[str, tuple[float, int]] = {}
+    pending_reviews = 0
+    # model -> (cost_usd, tokens_in, tokens_out)
+    llm_acc: dict[str, tuple[float, int, int]] = {}
+
+    if not knowledge_db.is_file():
+        return cat_counts, dur_acc, pending_reviews, llm_acc
+
+    with sqlite3.connect(knowledge_db) as conn:
+        if _table_exists(conn, "failures"):
+            for cat_raw, cnt in conn.execute(
+                "SELECT category, COUNT(*) FROM failures GROUP BY category"
+            ).fetchall():
+                cat_key = str(cat_raw) if str(cat_raw) in _ALLOWED_CATEGORIES else "other"
+                cat_counts[cat_key] = cat_counts.get(cat_key, 0) + int(cnt)
+
+        if _table_exists(conn, "human_review_queue"):
+            row = conn.execute(
+                "SELECT COUNT(*) FROM human_review_queue WHERE status = 'pending'"
+            ).fetchone()
+            pending_reviews = int(row[0]) if row is not None else 0
+
+        if _table_exists(conn, "explainability_records"):
+            for agent_raw, model_raw, cost_raw, lat_raw, rec_json in conn.execute(
+                "SELECT agent_name, model, cost_usd, latency_ms, record_json "
+                "FROM explainability_records"
+            ).fetchall():
+                agent = sanitize_metric_label(str(agent_raw), default="unknown_agent")
+                prev_ms, prev_n = dur_acc.get(agent, (0.0, 0))
+                dur_acc[agent] = (prev_ms + float(lat_raw), prev_n + 1)
+
+                model = sanitize_metric_label(str(model_raw), default="unknown_model")
+                t_in = 0
+                t_out = 0
+                try:
+                    parsed = json.loads(str(rec_json))
+                    t_in = int(parsed.get("tokens_in", 0))
+                    t_out = int(parsed.get("tokens_out", 0))
+                except (ValueError, TypeError):
+                    t_in = 0
+                    t_out = 0
+                p_cost, p_in, p_out = llm_acc.get(model, (0.0, 0, 0))
+                llm_acc[model] = (p_cost + float(cost_raw), p_in + t_in, p_out + t_out)
+
+    return cat_counts, dur_acc, pending_reviews, llm_acc
+
+
+def collect_metrics_registry(
+    knowledge_db: Path,
+    benchmarks_db: Path,
+) -> CollectorRegistry:
+    """Build a fresh Prometheus CollectorRegistry from persisted SQLite stores."""
+    registry = CollectorRegistry(auto_describe=True)
+
+    g_tests_total = Gauge(
+        "sentinel_tests_total",
+        "Total benchmark/evaluation cases recorded by split",
+        ["split"],
+        registry=registry,
+    )
+    g_pass_rate = Gauge(
+        "sentinel_test_pass_rate",
+        "Observed baseline pass/accuracy/heal rate by suite",
+        ["suite"],
+        registry=registry,
+    )
+    g_heals_total = Gauge(
+        "sentinel_heals_total",
+        "Cumulative locator healing outcomes across stored runs",
+        ["outcome"],
+        registry=registry,
+    )
+    g_heal_rate = Gauge(
+        "sentinel_heal_success_rate",
+        "Latest heal success rate per baseline (0.0-1.0)",
+        ["baseline"],
+        registry=registry,
+    )
+    g_false_heal = Gauge(
+        "sentinel_false_heal_rate",
+        "Latest false-heal rate per baseline (0.0-1.0)",
+        ["baseline"],
+        registry=registry,
+    )
+    g_abstain_rate = Gauge(
+        "sentinel_abstention_rate",
+        "Latest abstention rate per baseline (0.0-1.0)",
+        ["baseline"],
+        registry=registry,
+    )
+    g_risk_trend = Gauge(
+        "sentinel_risk_score_trend",
+        "Placeholder risk selection score trend until Phase 6 replay integration",
+        ["scope"],
+        registry=registry,
+    )
+    g_failures_cat = Gauge(
+        "sentinel_failures_by_category_total",
+        "Recorded triage failures broken down by FailureCategory",
+        ["category"],
+        registry=registry,
+    )
+    g_flaky_total = Gauge(
+        "sentinel_flaky_tests_total",
+        "Count of flaky-categorized failures in KnowledgeStore",
+        ["source"],
+        registry=registry,
+    )
+    g_duration_ms = Gauge(
+        "sentinel_decision_duration_ms",
+        "Average ExplainabilityRecord decision duration in milliseconds per agent",
+        ["agent_name"],
+        registry=registry,
+    )
+    g_pending_debt = Gauge(
+        "sentinel_test_debt_pending_reviews",
+        "Pending low-confidence or gate-flagged heal items awaiting human review",
+        registry=registry,
+    )
+    g_llm_cost = Gauge(
+        "sentinel_llm_cost_usd_total",
+        "Total recorded LLM cost in USD per model",
+        ["model"],
+        registry=registry,
+    )
+    g_llm_tokens = Gauge(
+        "sentinel_llm_tokens_total",
+        "Total recorded LLM tokens per model and direction",
+        ["model", "direction"],
+        registry=registry,
+    )
+
+    cat_counts, dur_acc, pending_reviews, llm_acc = _read_knowledge_metrics(knowledge_db)
+    for cat in sorted(_ALLOWED_CATEGORIES):
+        g_failures_cat.labels(category=cat).set(float(cat_counts.get(cat, 0)))
+    g_flaky_total.labels(source="knowledge_store").set(float(cat_counts.get("flaky", 0)))
+    g_pending_debt.set(float(pending_reviews))
+
+    for agent_name, (sum_ms, cnt) in dur_acc.items():
+        g_duration_ms.labels(agent_name=agent_name).set(round(sum_ms / max(1, cnt), 3))
+
+    if not llm_acc:
+        g_llm_cost.labels(model="none").set(0.0)
+        g_llm_tokens.labels(model="none", direction="in").set(0.0)
+        g_llm_tokens.labels(model="none", direction="out").set(0.0)
+    else:
+        for model_name, (cost_usd, t_in, t_out) in llm_acc.items():
+            g_llm_cost.labels(model=model_name).set(round(cost_usd, 6))
+            g_llm_tokens.labels(model=model_name, direction="in").set(float(t_in))
+            g_llm_tokens.labels(model=model_name, direction="out").set(float(t_out))
+
+    # Placeholder gauge until Phase 6 populates Risk Selection metrics
+    g_risk_trend.labels(scope="phase6_placeholder").set(0.0)
+
+    heal_totals: dict[str, int] = {k: 0 for k in _ALLOWED_OUTCOMES}
+    split_totals: dict[str, int] = {"dev": 0, "held_out": 0}
+    has_benchmark_rows = False
+
+    if benchmarks_db.is_file():
+        with sqlite3.connect(benchmarks_db) as conn:
+            if _table_exists(conn, "benchmark_runs"):
+                rows = conn.execute(
+                    """
+                    SELECT baseline_name, provider, total_cases, heal_success_rate,
+                           false_heal_rate, abstention_rate, triage_accuracy, summary_json
+                    FROM benchmark_runs
+                    ORDER BY timestamp ASC
+                    """
+                ).fetchall()
+                latest_by_key: dict[
+                    str,
+                    tuple[str, int, float | None, float | None, float | None, float | None, str],
+                ] = {}
+                for (
+                    b_name,
+                    prov,
+                    tot_cases,
+                    h_rate,
+                    fh_rate,
+                    abs_rate,
+                    t_acc,
+                    s_json,
+                ) in rows:
+                    key = sanitize_metric_label(f"{b_name}_{prov}", default="baseline")
+                    latest_by_key[key] = (
+                        sanitize_metric_label(str(b_name), default="baseline"),
+                        int(tot_cases),
+                        float(h_rate) if h_rate is not None else None,
+                        float(fh_rate) if fh_rate is not None else None,
+                        float(abs_rate) if abs_rate is not None else None,
+                        float(t_acc) if t_acc is not None else None,
+                        str(s_json),
+                    )
+
+                for key, (
+                    b_label,
+                    tot_cases,
+                    h_rate,
+                    fh_rate,
+                    abs_rate,
+                    t_acc,
+                    s_json,
+                ) in latest_by_key.items():
+                    has_benchmark_rows = True
+                    if h_rate is not None:
+                        g_heal_rate.labels(baseline=key).set(h_rate)
+                        g_pass_rate.labels(suite=f"heal_{b_label}").set(h_rate)
+                    if fh_rate is not None:
+                        g_false_heal.labels(baseline=key).set(fh_rate)
+                    if abs_rate is not None:
+                        g_abstain_rate.labels(baseline=key).set(abs_rate)
+                    if t_acc is not None:
+                        g_pass_rate.labels(suite=f"triage_{b_label}").set(t_acc)
+
+                    try:
+                        parsed_sum = json.loads(s_json)
+                        for sp in parsed_sum.get("split_composition", []):
+                            sp_name = sanitize_metric_label(str(sp.get("split", "other")))
+                            split_totals[sp_name] = max(
+                                split_totals.get(sp_name, 0), int(sp.get("total", 0))
+                            )
+                        if not parsed_sum.get("split_composition") and tot_cases > 0:
+                            split_totals["all"] = max(split_totals.get("all", 0), tot_cases)
+                    except (ValueError, TypeError):
+                        pass
+
+            if _table_exists(conn, "healing_outcomes"):
+                row = conn.execute(
+                    """
+                    SELECT
+                        COALESCE(SUM(healed), 0),
+                        COALESCE(SUM(false_heal), 0),
+                        COALESCE(SUM(abstained), 0)
+                    FROM healing_outcomes
+                    """
+                ).fetchone()
+                if row is not None:
+                    heal_totals["healed"] = int(row[0])
+                    heal_totals["false_heal"] = int(row[1])
+                    heal_totals["abstained"] = int(row[2])
+
+    for outcome_key in sorted(_ALLOWED_OUTCOMES):
+        g_heals_total.labels(outcome=outcome_key).set(float(heal_totals[outcome_key]))
+
+    for split_key, split_cnt in split_totals.items():
+        g_tests_total.labels(split=split_key).set(float(split_cnt))
+
+    if not has_benchmark_rows:
+        g_heal_rate.labels(baseline="none").set(0.0)
+        g_false_heal.labels(baseline="none").set(0.0)
+        g_abstain_rate.labels(baseline="none").set(0.0)
+        g_pass_rate.labels(suite="none").set(0.0)
+
+    return registry

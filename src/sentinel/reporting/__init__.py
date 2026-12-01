@@ -1,1 +1,1 @@
-"""Explainability HTML reports and scheduled weekly Quality Reports."""
+"""Static self-contained HTML reports for SentinelAI-QA."""

@@ -1,6 +1,6 @@
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "setup", "install", "lint", "typecheck", "test", "test-unit", "test-e2e", "benchmark", "clean")]
+    [ValidateSet("help", "setup", "install", "lint", "typecheck", "test", "test-unit", "test-e2e", "benchmark", "explainability-report", "clean")]
     [string]$Task = "help",
     [string]$Provider = "mock",
     [switch]$WithEmbeddings,
@@ -44,7 +44,7 @@ try {
         "help" {
             Write-Host "SentinelAI-QA Windows Task Runner" -ForegroundColor Cyan
             Write-Host "Usage: .\scripts\tasks.ps1 <task> [-WithEmbeddings] [-Headed] [-Provider mock]"
-            Write-Host "Tasks: setup, install, lint, typecheck, test, test-unit, test-e2e, benchmark, clean"
+            Write-Host "Tasks: setup, install, lint, typecheck, test, test-unit, test-e2e, benchmark, explainability-report, clean"
         }
         "setup" {
             New-Item -ItemType Directory -Force -Path $LocalTools | Out-Null
@@ -94,6 +94,9 @@ try {
         "benchmark" {
             $env:SENTINEL_LLM_PROVIDER = $Provider
             Invoke-Poetry @("run", "python", "-m", "benchmarks.run", "--provider", $Provider)
+        }
+        "explainability-report" {
+            Invoke-Poetry @("run", "python", "-m", "sentinel.reporting.explainability_html")
         }
         "clean" {
             $targets = @(

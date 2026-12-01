@@ -18,13 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.88 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 93.73 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 95.52 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.12 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | not yet measured | 0.32 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 98.75 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 83.39 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 5.38 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 95.88 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 94.90 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.18 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | not yet measured | 0.27 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 99.45 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 87.84 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -82,6 +82,17 @@
 - **Why live React SPA differs from offline HTML replay:** Directly mutating React-managed DOM nodes (`element_moved`, `tag_replaced` on `#cancel`, `class_change` on `a.shopping_cart_link`) can detach React's synthetic event handlers or remove badge styling visibility; the 6-point gate detects those broken side effects (`post_action_state_matches`, `visible`, `unique_match`) and safely abstains instead of emitting false heals.
 
 </details>
+
+### Phase 5: Observability, Explainability HTML & Kafka Event Evidence
+
+- **Prometheus + FastAPI `/metrics` (No Pushgateway):** `sentinel.api.app` serves `/health`, `/metrics`, `/decisions`, and `/explainability` reading directly from local SQLite (`data/sentinel.db` and `data/benchmarks.db`) with strict low-cardinality label sanitization (no CSS/XPath selectors, URLs, or PII in metric labels).
+- **Provisioned Grafana Dashboard (`dashboards/sentinel-overview.json`):** Unit tests statically verify `docker-compose.yml`, Prometheus scrape config, Grafana provisioning YAML/JSON, and assert every `sentinel_*` metric queried in Grafana is exported by `/metrics`.
+- **OpenTelemetry Tracing:** `sentinel.observability.tracing` defaults to local `data/traces.jsonl` (`JSONLSpanExporter`) with optional OTLP export only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, capturing `sentinel.triage`, `sentinel.heal`, and `sentinel.validation_gate` plus all 6 child gate spans (`sentinel.gate.*`).
+- **XSS-Safe Explainability HTML Report:** `.\scripts\tasks.ps1 explainability-report` (or `make explainability-report`) renders an offline CSP-protected static report (`data/explainability_report.html`) with `PIIRedactor` + strict `html.escape(..., quote=True)`.
+- **Separate Kafka-Plugin Event Triage Slice (`--baseline triage-kafka`, `10` cases):** Evaluates `KafkaEventEvidenceProvider` (`src/sentinel/agents/kafka_plugin.py`) in `kafka_envelope_replay` mode across missing (`3`), late (`3`), malformed/error (`2`), and healthy (`2`) `order.confirmed` envelopes (kept strictly separate from Phase 3 simulated fixtures):
+  - `triage_kafka_rules_only`: **`10/10` (`100.0%` Acc / `100.0%` Macro F1)**, LLM route `0.0%`, ECE `0.1650`
+  - `triage_kafka_rules_llm:mock`: **`10/10` (`100.0%` Acc / `100.0%` Macro F1)**, LLM route `10.0%`, ECE `0.1390`
+- **Docker Compose & Kafka Profile Status (`NOT RUNTIME-VERIFIED`):** `docker-compose.yml` wires `sentinel-api`, `prometheus`, `grafana`, plus optional `profiles: ["kafka"]` (`redpanda` + `order-event-demo`). Because neither Docker nor `promtool` is installed on this host, **Docker Compose container startup, live Prometheus scraping, Grafana rendering, and live Redpanda broker messaging are `NOT RUNTIME-VERIFIED`** locally (verified statically and in-process via FastAPI/SQLite unit tests).
 
 ---
 
@@ -154,7 +165,7 @@ AI cannot safely replace deterministic assertions or understand full product red
 | **2** | Chaos DOM Mutator + evaluation harness skeleton + Mock LLM | Complete |
 | **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Complete |
 | **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Complete |
-| **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report | Pending |
+| **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report + Kafka profile | Complete |
 | **6** | Risk-Based Test Selection Agent + replay benchmark | Pending |
 | **7** | Test Generation + Review Agent + mutation check + PR automation | Pending |
 | **8** | `sentinel-mcp` server + ask-the-run CLI + feedback loop + weekly report | Pending |

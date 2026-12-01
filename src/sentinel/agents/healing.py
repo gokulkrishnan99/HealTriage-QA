@@ -31,6 +31,7 @@ from sentinel.models import (
     ValidationCheckResult,
     ValidationGateResult,
 )
+from sentinel.observability.tracing import get_tracer
 from sentinel.validation.gate import ActionSpec, LocatorValidationGate
 from sentinel.validation.sanitizer import DOMSanitizer
 
@@ -539,6 +540,18 @@ class LocatorHealingAgent:
 
     def heal(self, request: HealRequest, *, page: Page | None = None) -> HealDecision:
         """Rank candidates, enforce the 6-point gate, and emit a patch or review item."""
+        tracer = get_tracer("sentinel.healing")
+        with tracer.start_as_current_span("sentinel.heal") as span:
+            span.set_attribute("ranking_mode", self._ranking_mode.value)
+            span.set_attribute("page_name", request.page_name)
+            decision = self._heal_impl(request, page=page)
+            span.set_attribute("action", decision.action.value)
+            span.set_attribute("confidence", decision.confidence)
+            span.set_attribute("used_llm", decision.explainability.prompt_version != "none")
+            span.set_attribute("gate_passed", decision.validation_gate.passed)
+            return decision
+
+    def _heal_impl(self, request: HealRequest, *, page: Page | None = None) -> HealDecision:
         t0 = time.perf_counter()
 
         # 1. Resolve last-known-good fingerprint from request or KnowledgeStore

@@ -1,1 +1,1 @@
-"""FastAPI service endpoints for triage, healing patches, and health checks."""
+"""FastAPI service exposing Prometheus /metrics, /health, and explainability views."""

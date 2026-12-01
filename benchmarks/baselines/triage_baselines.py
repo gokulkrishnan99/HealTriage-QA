@@ -332,3 +332,130 @@ def run_rules_llm_triage_baseline(
         agent=agent,
         track_abstention=False,
     )
+
+
+def run_kafka_event_triage_slice(
+    *,
+    prompts_dir: Path,
+    use_mock_llm: bool = True,
+) -> BaselineSummary:
+    """Evaluate the separate 10-case Phase 5 Kafka-plugin triage slice."""
+    from benchmarks.datasets.triage_cases import TriageBenchmarkRecord
+    from benchmarks.datasets.triage_kafka_cases import (
+        get_kafka_replay_envelopes,
+        get_kafka_triage_cases,
+    )
+    from sentinel.agents.kafka_plugin import KafkaEventEvidenceProvider
+
+    kafka_cases: list[TriageBenchmarkRecord] = get_kafka_triage_cases()
+    envelopes = get_kafka_replay_envelopes()
+    provider_plugin = KafkaEventEvidenceProvider(envelopes=envelopes)
+
+    llm: MockLLMAdapter | None = None
+    if use_mock_llm:
+        template = load_prompt(prompts_dir, "triage_v1")
+        sanitizer = DOMSanitizer()
+        classifier = RulesTriageClassifier()
+        mock = MockLLMAdapter(behavior=MockBehavior.FIXTURE_ONLY)
+        for rec in kafka_cases:
+            inp = rec.triage_input
+            stack_rep = sanitizer.sanitize(inp.stacktrace, max_chars=2000)
+            dom_rep = sanitizer.sanitize(inp.dom_snapshot, max_chars=2500)
+            trace_rep = sanitizer.sanitize(inp.trace_summary, max_chars=1500)
+            console_clean = [
+                sanitizer.sanitize(line, max_chars=400).sanitized_text
+                for line in inp.console_errors
+            ]
+            events = provider_plugin.lookup(inp.correlation_id) if inp.correlation_id else []
+            rule_eval = classifier.evaluate(
+                inp,
+                sanitized_dom=dom_rep.sanitized_text,
+                sanitized_stack=stack_rep.sanitized_text,
+                sanitized_console=console_clean,
+                sanitized_trace=trace_rep.sanitized_text,
+                events=events,
+            )
+            if not rule_eval.ambiguous:
+                continue
+            parts = [
+                sanitizer.wrap_untrusted("stacktrace", inp.stacktrace, max_chars=1600),
+                sanitizer.wrap_untrusted("console", "\n".join(inp.console_errors), max_chars=800),
+                sanitizer.wrap_untrusted("network", "", max_chars=800),
+                sanitizer.wrap_untrusted("dom", inp.dom_snapshot, max_chars=1600),
+                sanitizer.wrap_untrusted("trace", inp.trace_summary, max_chars=1000),
+            ]
+            if events:
+                parts.append(
+                    sanitizer.wrap_untrusted(
+                        "event_evidence",
+                        "\n".join(
+                            f"{e.topic} status={e.status.value} sim={e.is_simulated} {e.detail}"
+                            for e in events
+                        ),
+                        max_chars=600,
+                    )
+                )
+            sys_p, user_p = template.render(
+                test_id=inp.test_id,
+                rule_hints=f"{rule_eval.reason} | scores={rule_eval.scores}",
+                similar_failures="none",
+                artifacts_block="\n".join(parts),
+            )
+            mock.register_fixture(
+                MockFixtureEntry(
+                    key=compute_prompt_hash(template.version, user_p, sys_p),
+                    prompt_version=template.version,
+                    response=_classify_ambiguous_fixture_payload(
+                        rec.case_id, rec.expected_category
+                    ),
+                    tokens_in=250,
+                    tokens_out=50,
+                )
+            )
+        llm = mock
+
+    agent = FailureTriageAgent(
+        llm=llm,
+        knowledge_store=None,
+        event_provider=provider_plugin,
+        prompts_dir=prompts_dir,
+        rules_only=not use_mock_llm,
+    )
+    y_true: list[str] = []
+    y_pred: list[str] = []
+    confs: list[float] = []
+    correct_flags: list[bool] = []
+    latencies: list[float] = []
+    llm_routed = 0
+
+    for rec in kafka_cases:
+        res = agent.triage(rec.triage_input)
+        latencies.append(res.explainability.latency_ms)
+        if res.used_llm:
+            llm_routed += 1
+        y_true.append(rec.expected_category.value)
+        y_pred.append(res.category.value)
+        confs.append(res.confidence)
+        correct_flags.append(res.category == rec.expected_category)
+
+    # Filter metrics over categories represented in this 10-case slice
+    present_labels = sorted(set(y_true) | set(y_pred))
+    metrics = compute_classification_metrics(y_true, y_pred, labels=present_labels)
+    ece, cal_bins = compute_calibration_ece(confs, correct_flags)
+    b_name = "triage_kafka_rules_llm" if use_mock_llm else "triage_kafka_rules_only"
+    return BaselineSummary(
+        run_id=f"{b_name}-{uuid.uuid4().hex[:8]}",
+        baseline_name=b_name,
+        provider="mock" if use_mock_llm else "none",
+        total_cases=len(kafka_cases),
+        valid_sanity_cases=len(kafka_cases),
+        execution_mode="kafka_envelope_replay",
+        avg_latency_ms=round(sum(latencies) / max(1, len(latencies)), 2),
+        avg_cost_usd=0.0,
+        triage_accuracy=metrics.accuracy,
+        triage_heldout_macro_f1=metrics.macro_f1,
+        triage_ece=ece,
+        llm_routing_rate=round(llm_routed / max(1, len(kafka_cases)), 4),
+        triage_heldout_metrics=metrics,
+        calibration_bins=cal_bins,
+    )

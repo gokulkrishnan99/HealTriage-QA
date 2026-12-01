@@ -13,6 +13,11 @@ from sentinel.agents.healing import (
     LocatorHealingAgent,
     RankingMode,
 )
+from sentinel.agents.kafka_plugin import (
+    KafkaEventEvidenceProvider,
+    KafkaMessageEnvelope,
+    KafkaOrderEvent,
+)
 from sentinel.agents.triage import (
     FailureTriageAgent,
     LLMTriageOutput,
@@ -28,6 +33,9 @@ __all__ = [
     "EventEvidenceStatus",
     "FailureTriageAgent",
     "HealRequest",
+    "KafkaEventEvidenceProvider",
+    "KafkaMessageEnvelope",
+    "KafkaOrderEvent",
     "LLMHealRerankOutput",
     "LLMTriageOutput",
     "LocatorHealingAgent",

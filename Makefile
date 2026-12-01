@@ -1,4 +1,4 @@
-.PHONY: help install lint typecheck test test-unit test-e2e benchmark demo docker-up docker-down report-weekly clean
+.PHONY: help install lint typecheck test test-unit test-e2e benchmark explainability-report demo docker-up docker-down report-weekly clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ test-e2e: ## Run Playwright e2e tests against configured app profile
 
 benchmark: ## Run reproducible evaluation harness (Mock LLM default) and regenerate README table
 	poetry run python -m benchmarks.run --provider $(or $(PROVIDER),mock)
+
+explainability-report: ## Generate XSS-safe Explainability HTML report from SQLite store
+	poetry run python -m sentinel.reporting.explainability_html
 
 demo: ## Run the 2-minute end-to-end self-healing & triage demo
 	@echo "Demo entrypoint will be wired across Phases 1-5 (SauceDemo + Chaos Mutator + Triage/Heal + Grafana)."

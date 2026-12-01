@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 import uuid
@@ -25,6 +26,7 @@ from sentinel.models import (
     FailureCategory,
     TriageResult,
 )
+from sentinel.observability.tracing import get_tracer
 from sentinel.validation.sanitizer import DOMSanitizer, PIIRedactor
 
 
@@ -334,6 +336,18 @@ class FailureTriageAgent:
 
     def triage(self, failure: TriageInput) -> TriageResult:
         """Classify a failure bundle, attach evidence + ExplainabilityRecord, and persist."""
+        tracer = get_tracer("sentinel.triage")
+        test_hash = hashlib.sha256(failure.test_id.encode("utf-8")).hexdigest()[:12]
+        with tracer.start_as_current_span("sentinel.triage") as span:
+            span.set_attribute("test_id_hash", test_hash)
+            span.set_attribute("rules_only", self._rules_only)
+            result = self._triage_impl(failure)
+            span.set_attribute("used_llm", result.used_llm)
+            span.set_attribute("category", result.category.value)
+            span.set_attribute("confidence", result.confidence)
+            return result
+
+    def _triage_impl(self, failure: TriageInput) -> TriageResult:
         t0 = time.perf_counter()
 
         # 1. Sanitize and redact all untrusted artifacts
