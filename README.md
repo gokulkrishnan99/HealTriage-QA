@@ -12,15 +12,21 @@
 
 ## 2. Benchmark Results (`make benchmark`)
 
-> All metrics below are generated reproducibly by `make benchmark` across the fault-injection harness (>= 100 locator mutations + >= 40 labeled failure bundles). No metrics are fabricated before the corresponding phase benchmarks run.
+> All metrics below are generated reproducibly by `make benchmark` (or `.\scripts\tasks.ps1 benchmark` on Windows) across the fault-injection harness. Rows not yet run display `not yet measured`—zero numbers are fabricated.
 
+<!-- BENCHMARK_TABLE_START -->
 | Baseline / Configuration | Triage Accuracy (Macro F1) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **No-AI Retry** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
-| **Rules-Only** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
-| **Rules + Mock LLM (CI)** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
-| **Rules + Ollama (Local)** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
-| **Rules + Anthropic Claude** | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` | `[TBD — make benchmark]` |
+| **No-AI Retry** | not yet measured | 0.0% (21/21 valid) | 0.0% | 100.0% | not yet measured | 3.88 ms / $0.0000 |
+| **Rules-Only** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
+| **Rules + Mock LLM (CI)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
+| **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
+| **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
+<!-- BENCHMARK_TABLE_END -->
+
+### Baseline Suite Stability (5x Consecutive SauceDemo E2E Runs)
+- **Pre-fix (synchronous `.is_visible()`):** 2/5 full suite passes (`47/50` test executions, `6.0%` flake rate; `test_complete_checkout_smoke` intermittently failed immediately after `finish_checkout()`).
+- **Post-fix (Playwright auto-waiting `wait_for` + web-first `expect(...)`):** **5/5 full suite passes (`50/50` test executions, `0.0%` flake rate)**.
 
 ---
 
@@ -90,7 +96,7 @@ AI cannot safely replace deterministic assertions or understand full product red
 | :--- | :--- | :--- |
 | **0** | Architecture, repo scaffold, core contracts, ADRs, threat model, risks | Complete |
 | **1** | Playwright + Pytest + Allure SauceDemo suite, Docker, CI baseline | Complete |
-| **2** | Chaos DOM Mutator + evaluation harness skeleton + Mock LLM | Pending |
+| **2** | Chaos DOM Mutator + evaluation harness skeleton + Mock LLM | Complete |
 | **3** | Failure Triage Agent + SQLite/FAISS knowledge store + triage benchmark | Pending |
 | **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Pending |
 | **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report | Pending |

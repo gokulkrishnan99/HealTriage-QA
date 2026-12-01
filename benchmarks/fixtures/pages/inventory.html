@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Swag Labs - Inventory</title>
+</head>
+<body>
+  <div id="header_container" class="header_container">
+    <div class="primary_header">
+      <button type="button" id="react-burger-menu-btn">Open Menu</button>
+      <div class="app_logo">Swag Labs</div>
+      <a class="shopping_cart_link" data-test="shopping-cart-link" href="#cart">
+        <span class="shopping_cart_badge">1</span>
+      </a>
+    </div>
+    <div class="header_secondary_container">
+      <span class="title">Products</span>
+      <select class="product_sort_container" data-test="product-sort-container" id="sort-select">
+        <option value="az">Name (A to Z)</option>
+        <option value="za">Name (Z to A)</option>
+        <option value="lohi">Price (low to high)</option>
+        <option value="hilo">Price (high to low)</option>
+      </select>
+    </div>
+  </div>
+  <div id="inventory_container" class="inventory_container">
+    <div class="inventory_list">
+      <div class="inventory_item" data-test="inventory-item">
+        <div class="inventory_item_description">
+          <div class="inventory_item_name">Sauce Labs Backpack</div>
+          <div class="pricebar">
+            <div class="inventory_item_price">$29.99</div>
+            <button class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-backpack" id="add-to-cart-sauce-labs-backpack" name="add-to-cart-sauce-labs-backpack">Add to cart</button>
+          </div>
+        </div>
+      </div>
+      <div class="inventory_item" data-test="inventory-item">
+        <div class="inventory_item_description">
+          <div class="inventory_item_name">Sauce Labs Bike Light</div>
+          <div class="pricebar">
+            <div class="inventory_item_price">$9.99</div>
+            <button class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-bike-light" id="add-to-cart-sauce-labs-bike-light" name="add-to-cart-sauce-labs-bike-light">Add to cart</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

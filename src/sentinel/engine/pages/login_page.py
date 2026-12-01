@@ -22,7 +22,11 @@ class LoginPage(BasePage):
         self.page.get_by_role("button", name="Login").click()
 
     def is_error_visible(self) -> bool:
-        """Return True if the login error banner is currently visible."""
+        """Wait briefly for the login error banner and return True when visible."""
+        try:
+            self.page.locator(self.ERROR_BANNER).wait_for(state="visible", timeout=5_000)
+        except Exception:
+            return False
         return self.page.locator(self.ERROR_BANNER).is_visible()
 
     def get_error_message(self) -> str:

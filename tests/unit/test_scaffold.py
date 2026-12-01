@@ -301,5 +301,7 @@ def test_required_files_exist_and_non_empty() -> None:
 
 def test_readme_does_not_contain_fabricated_metrics() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "[TBD — make benchmark]" in readme
+    assert "<!-- BENCHMARK_TABLE_START -->" in readme
+    assert "<!-- BENCHMARK_TABLE_END -->" in readme
+    assert "not yet measured" in readme
     assert "docs/limitations.md" in readme

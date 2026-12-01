@@ -13,6 +13,7 @@ from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_
 from sentinel.config import SentinelSettings, load_app_profile
 from sentinel.engine.artifacts import PageEventCollector, save_failure_artifacts
 from sentinel.engine.pages import CartPage, CheckoutPage, InventoryPage, LoginPage
+from sentinel.engine.replay import PageReplayManager
 from sentinel.models import AppProfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -103,11 +104,29 @@ def browser_context(
 
 
 @pytest.fixture()
-def page(browser_context: BrowserContext, page_collector: PageEventCollector) -> Iterator[Page]:
-    """Fresh Playwright Page with console/network failure listeners attached."""
+def page(
+    browser_context: BrowserContext,
+    page_collector: PageEventCollector,
+    app_profile: AppProfile,
+) -> Iterator[Page]:
+    """Fresh Playwright Page with console/network failure listeners and optional replay."""
     pw_page = browser_context.new_page()
     pw_page.set_default_timeout(10_000)
     page_collector.attach(pw_page)
+
+    replay_dir_raw = os.environ.get("SENTINEL_REPLAY_DIR", "").strip()
+    if replay_dir_raw:
+        replay_dir = Path(replay_dir_raw)
+        route_map: dict[str, Path] = {}
+        for route_name, route_path in app_profile.routes.items():
+            candidate = replay_dir / f"{route_name}.html"
+            if candidate.is_file():
+                base = app_profile.base_url.rstrip("/")
+                suffix = route_path if route_path.startswith("/") else f"/{route_path}"
+                route_map[f"{base}{suffix}"] = candidate
+        if route_map:
+            PageReplayManager.install_html_replay(pw_page, route_map)
+
     yield pw_page
 
 

@@ -68,12 +68,12 @@ packages = ["sentinel"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["allure", "allure.*"]
+module = ["allure"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = "-ra -q"
 markers = [
     "smoke: Always-included core smoke tests",

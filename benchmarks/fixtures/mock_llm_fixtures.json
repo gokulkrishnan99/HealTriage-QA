@@ -1,0 +1,20 @@
+{
+  "fixtures": [
+    {
+      "key": "3f9a1c0000000000000000000000000000000000000000000000000000000001",
+      "prompt_version": "heal_v1",
+      "response": {
+        "proposed_locator": "role=button[name='Login']",
+        "confidence": 0.94,
+        "rationale": "Accessible role button and name Login preserved across id rename."
+      },
+      "wrong_response": {
+        "proposed_locator": "#wrong-element-id",
+        "confidence": 0.99,
+        "rationale": "Simulated wrong suggestion for validation gate rejection testing."
+      },
+      "tokens_in": 140,
+      "tokens_out": 42
+    }
+  ]
+}

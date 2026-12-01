@@ -6,6 +6,7 @@ import os
 
 import allure
 import pytest
+from playwright.sync_api import expect
 
 from sentinel.engine.pages import InventoryPage, LoginPage
 from sentinel.models import AppProfile
@@ -27,6 +28,7 @@ def test_standard_user_login(
     login_page.login(username=username, password=password)
 
     inventory_page.wait_until_loaded()
+    expect(inventory_page.page.locator(".inventory_list")).to_be_visible()
     assert inventory_page.is_loaded()
     inventory_page.assert_on_route("inventory")
 

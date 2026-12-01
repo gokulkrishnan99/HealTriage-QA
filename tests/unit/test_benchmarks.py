@@ -1,0 +1,152 @@
+"""Unit tests for evaluation harness metrics, storage, datasets, and report generation."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from benchmarks.datasets.healing_seed_cases import get_seed_healing_cases
+from benchmarks.metrics import (
+    compute_classification_metrics,
+    compute_healing_metrics,
+    compute_threshold_sweep,
+)
+from benchmarks.report import (
+    render_readme_benchmark_table,
+    render_threshold_sweep_table,
+    update_readme_results,
+)
+from benchmarks.schemas import BaselineSummary, HealingCaseOutcome
+from benchmarks.storage import BenchmarkStore
+
+from sentinel.models import MutationType
+
+
+def test_seed_healing_dataset_covers_all_seven_mutation_types() -> None:
+    cases = get_seed_healing_cases()
+    assert len(cases) == 21
+    counts = {m: 0 for m in MutationType}
+    for case in cases:
+        counts[case.mutation_type] += 1
+    assert all(count == 3 for count in counts.values())
+
+
+def test_healing_metrics_and_threshold_sweep() -> None:
+    outcomes = [
+        HealingCaseOutcome(
+            case_id="c1",
+            mutation_type=MutationType.ID_RENAME,
+            sanity_valid=True,
+            healed=True,
+            false_heal=False,
+            abstained=False,
+            confidence=0.92,
+            latency_ms=10.0,
+        ),
+        HealingCaseOutcome(
+            case_id="c2",
+            mutation_type=MutationType.CLASS_CHANGE,
+            sanity_valid=True,
+            healed=False,
+            false_heal=True,
+            abstained=False,
+            confidence=0.65,
+            latency_ms=20.0,
+        ),
+        HealingCaseOutcome(
+            case_id="c3",
+            mutation_type=MutationType.TAG_REPLACED,
+            sanity_valid=True,
+            healed=False,
+            false_heal=False,
+            abstained=True,
+            confidence=0.40,
+            latency_ms=15.0,
+        ),
+    ]
+    agg = compute_healing_metrics(outcomes)
+    assert agg["total_cases"] == 3
+    assert agg["heal_success_rate"] == pytest.approx(1 / 3, abs=0.001)
+    assert agg["false_heal_rate"] == pytest.approx(1 / 3, abs=0.001)
+    assert agg["abstention_rate"] == pytest.approx(1 / 3, abs=0.001)
+
+    sweep = compute_threshold_sweep(outcomes)
+    assert len(sweep) == 10
+    at_050 = next(p for p in sweep if p.threshold == 0.50)
+    at_085 = next(p for p in sweep if p.threshold == 0.85)
+    assert at_050.false_heal_rate > 0.0
+    assert at_085.false_heal_rate == 0.0
+    assert at_085.heal_success_rate == pytest.approx(1 / 3, abs=0.001)
+    assert at_085.abstention_rate == pytest.approx(2 / 3, abs=0.001)
+
+
+def test_classification_metrics_and_confusion_matrix() -> None:
+    y_true = ["locator", "locator", "backend", "flaky"]
+    y_pred = ["locator", "backend", "backend", "flaky"]
+    metrics = compute_classification_metrics(y_true, y_pred, labels=["locator", "backend", "flaky"])
+    assert metrics.total == 4
+    assert metrics.accuracy == 0.75
+    assert metrics.confusion_matrix == [
+        [1, 1, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+    ]
+    assert metrics.macro_f1 > 0.7
+
+    with pytest.raises(ValueError, match="lengths must match"):
+        compute_classification_metrics(["a"], ["a", "b"])
+
+
+def test_benchmark_store_and_readme_report(tmp_path: Path) -> None:
+    store = BenchmarkStore(
+        results_dir=tmp_path / "results",
+        db_path=tmp_path / "benchmarks.db",
+    )
+    outcomes = [
+        HealingCaseOutcome(
+            case_id="c1",
+            mutation_type=MutationType.ID_RENAME,
+            sanity_valid=True,
+            healed=False,
+            false_heal=False,
+            abstained=True,
+            confidence=0.0,
+            latency_ms=4.5,
+        )
+    ]
+    summary = BaselineSummary(
+        run_id="run-001",
+        baseline_name="no_ai_retry",
+        provider="none",
+        total_cases=1,
+        valid_sanity_cases=1,
+        heal_success_rate=0.0,
+        false_heal_rate=0.0,
+        abstention_rate=1.0,
+        avg_latency_ms=4.5,
+        avg_cost_usd=0.0,
+        threshold_sweep=compute_threshold_sweep(outcomes),
+        outcomes=outcomes,
+    )
+    saved = store.save(summary)
+    assert saved.is_file()
+    loaded = store.load_latest()
+    assert "no_ai_retry:none" in loaded
+
+    table = render_readme_benchmark_table(loaded)
+    assert "**No-AI Retry**" in table
+    assert "0.0% (1/1 valid)" in table
+    assert "**Rules + Mock LLM (CI)** | not yet measured" in table
+
+    sweep_md = render_threshold_sweep_table(summary)
+    assert "| 0.85 |" in sweep_md
+
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "Header\n<!-- BENCHMARK_TABLE_START -->\nold\n<!-- BENCHMARK_TABLE_END -->\nFooter\n",
+        encoding="utf-8",
+    )
+    update_readme_results(readme, loaded)
+    updated_text = readme.read_text(encoding="utf-8")
+    assert "0.0% (1/1 valid)" in updated_text
+    assert "not yet measured" in updated_text

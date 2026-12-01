@@ -53,6 +53,8 @@ class _FakeLocator:
         return self._visible
 
     def wait_for(self, state: str = "visible", timeout: float = 10_000) -> None:
+        if not self._visible:
+            raise TimeoutError("element not visible")
         self._visible = state == "visible" and bool(timeout >= 0)
 
     def inner_text(self) -> str:
@@ -278,6 +280,8 @@ def test_page_objects_interact_via_expected_locators() -> None:
     page.locators[LoginPage.ERROR_BANNER] = _FakeLocator(text=" Epic sadface ", visible=True)
     assert login.is_error_visible() is True
     assert login.get_error_message() == "Epic sadface"
+    page.locators[LoginPage.ERROR_BANNER] = _FakeLocator(visible=False)
+    assert login.is_error_visible() is False
 
     inventory = InventoryPage(page=page, profile=profile)  # type: ignore[arg-type]
     page.url = "https://www.saucedemo.com/inventory.html"
@@ -319,6 +323,8 @@ def test_page_objects_interact_via_expected_locators() -> None:
     checkout.finish_checkout()
     assert checkout.is_order_complete() is True
     assert "Thank you" in checkout.get_confirmation_header()
+    page.locators[CheckoutPage.COMPLETE_HEADER] = _FakeLocator(visible=False)
+    assert checkout.is_order_complete() is False
 
     page.url = "https://www.saucedemo.com/wrong.html"
     with pytest.raises(AssertionError):

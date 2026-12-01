@@ -38,6 +38,14 @@ class CheckoutPage(BasePage):
         """Return confirmation heading text on Checkout Complete."""
         return self.page.locator(self.COMPLETE_HEADER).inner_text().strip()
 
+    def wait_until_complete(self, timeout_ms: float = 10_000) -> None:
+        """Wait until the order completion confirmation header becomes visible."""
+        self.page.locator(self.COMPLETE_HEADER).wait_for(state="visible", timeout=timeout_ms)
+
     def is_order_complete(self) -> bool:
-        """Return True if the order completion confirmation header is visible."""
+        """Wait briefly for the confirmation header and return True when visible."""
+        try:
+            self.wait_until_complete(timeout_ms=5_000)
+        except Exception:
+            return False
         return self.page.locator(self.COMPLETE_HEADER).is_visible()

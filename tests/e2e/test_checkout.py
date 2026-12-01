@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import allure
 import pytest
+from playwright.sync_api import expect
 
 from sentinel.engine.pages import CartPage, CheckoutPage, InventoryPage
 
@@ -32,6 +33,7 @@ def test_complete_checkout_smoke(
 
     checkout_page.finish_checkout()
     checkout_page.assert_on_route("checkout_complete")
+    expect(checkout_page.page.locator(CheckoutPage.COMPLETE_HEADER)).to_be_visible()
     assert checkout_page.is_order_complete()
     assert "thank you for your order" in checkout_page.get_confirmation_header().lower()
 
