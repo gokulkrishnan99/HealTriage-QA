@@ -24,10 +24,10 @@
    - `src/sentinel/reporting/explainability_html.py` passes all untrusted fields (rationale, DOM snippets, evidence, gate rejection details) through `PIIRedactor.redact_text()` AND `html.escape(..., quote=True)` inside a standalone CSP-protected HTML document (`default-src 'none'; style-src 'unsafe-inline'`).
 
 5. **Kafka/Redpanda Event Evidence Behind Existing `EventEvidenceProvider`:**
-   - `KafkaEventEvidenceProvider` (`src/sentinel/agents/kafka_plugin.py`) implements the Phase 3 `EventEvidenceProvider` protocol cleanly with two modes: live `confluent_kafka.Consumer` polling (`is_simulated=False`) when `bootstrap_servers` is configured, and deterministic Kafka-envelope replay (`is_simulated=True`) for CI/offline testing.
+   - `KafkaEventEvidenceProvider` (`src/sentinel/agents/kafka_plugin.py`) implements the Phase 3 `EventEvidenceProvider` protocol cleanly with two modes: live `confluent_kafka.Consumer` polling (`is_simulated=False`) when `bootstrap_servers` is configured, and deterministic **replayed Kafka envelopes** (`kafka_envelope_replay`, `is_simulated=True`) for CI/offline testing.
    - Redpanda + `order-event-demo` live under the optional Docker Compose `profiles: ["kafka"]` so default `docker compose up` remains lightweight.
 
 ## Consequences
 
 - **Positive:** CI stays 100% free and offline while exposing production-grade Prometheus, Grafana, OpenTelemetry, and Kafka integration paths.
-- **Limitation / Operational Note:** On machines without Docker installed, Compose/Prometheus/Grafana configurations are statically validated in unit tests and explicitly marked `NOT RUNTIME-VERIFIED` in `README.md` until executed in Docker Desktop or CI with Docker.
+- **Limitation / Operational Note:** On machines without Docker installed, Compose/Prometheus/Grafana/Redpanda configurations are statically validated in unit tests and explicitly marked **`NOT RUNTIME-VERIFIED`** in `README.md`. The `triage-kafka` benchmark slice runs exclusively on **replayed Kafka envelopes**, not live broker events, with `9/10` cases resolved deterministically by rules (`8/8` event rules + `1` locator rule) and `1/10` routed to the Mock LLM.

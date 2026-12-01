@@ -16,6 +16,7 @@ from benchmarks.metrics import (
     compute_healing_slices,
     compute_split_composition,
     compute_threshold_sweep,
+    wilson_ci,
 )
 from benchmarks.schemas import BaselineSummary, HealingBenchmarkCase, HealingCaseOutcome
 from sentinel.agents import HealRequest, LocatorHealingAgent, RankingMode
@@ -57,9 +58,11 @@ def _extract_lkg_fingerprint(
     for cand in cands:
         cid = cand.attributes.get("id", "")
         dt = cand.attributes.get("data-test", "")
+        ph = cand.attributes.get("placeholder", "")
         if (
             (cid and case.target_selector == f"#{cid}")
-            or (dt and dt in case.target_selector)
+            or (dt and f'"{dt}"' in case.target_selector)
+            or (ph and f'"{ph}"' in case.target_selector)
             or (
                 cand.attributes.get("class")
                 and "shopping_cart_link" in cand.attributes["class"]
@@ -98,7 +101,11 @@ def _prepare_mutated_page(
 
     mutated_html, _ = ChaosDOMMutator([spec]).mutate_html(base_html, spec)
     if case.decoy_html:
-        mutated_html = inject_decoy_into_html(mutated_html, case.decoy_html)
+        mutated_html = inject_decoy_into_html(
+            mutated_html,
+            case.decoy_html,
+            container_selector=case.decoy_container_selector,
+        )
     return mutated_html, spec
 
 
@@ -457,6 +464,9 @@ def run_healing_baseline(
     by_mut, by_page, decoy_slice = compute_healing_slices(outcomes)
     split_comp = compute_split_composition(selected_cases)
     heal_ece, heal_bins = compute_healing_ece(outcomes)
+    total_cnt = len(outcomes)
+    healed_cnt = sum(1 for o in outcomes if o.healed)
+    false_cnt = sum(1 for o in outcomes if o.false_heal)
 
     return BaselineSummary(
         run_id=f"{baseline_name}-{uuid.uuid4().hex[:8]}",
@@ -465,7 +475,9 @@ def run_healing_baseline(
         total_cases=int(agg["total_cases"]),
         valid_sanity_cases=int(agg["valid_sanity_cases"]),
         heal_success_rate=float(agg["heal_success_rate"]),
+        heal_ci_95=wilson_ci(healed_cnt, total_cnt),
         false_heal_rate=float(agg["false_heal_rate"]),
+        false_heal_ci_95=wilson_ci(false_cnt, total_cnt),
         abstention_rate=float(agg["abstention_rate"]),
         correct_abstention_rate=round(impossible_abstained / impossible_total, 4)
         if impossible_total > 0
@@ -958,6 +970,9 @@ def run_live_saucedemo_healing_subset(
     agg = compute_healing_metrics(outcomes)
     by_mut, by_page, decoy_slice = compute_healing_slices(outcomes)
     heal_ece, heal_bins = compute_healing_ece(outcomes)
+    total_cnt = len(outcomes)
+    healed_cnt = sum(1 for o in outcomes if o.healed)
+    false_cnt = sum(1 for o in outcomes if o.false_heal)
     return BaselineSummary(
         run_id=f"live_subset-{uuid.uuid4().hex[:8]}",
         baseline_name="rules_llm_live_subset",
@@ -965,7 +980,9 @@ def run_live_saucedemo_healing_subset(
         total_cases=int(agg["total_cases"]),
         valid_sanity_cases=int(agg["valid_sanity_cases"]),
         heal_success_rate=float(agg["heal_success_rate"]),
+        heal_ci_95=wilson_ci(healed_cnt, total_cnt),
         false_heal_rate=float(agg["false_heal_rate"]),
+        false_heal_ci_95=wilson_ci(false_cnt, total_cnt),
         abstention_rate=float(agg["abstention_rate"]),
         heal_then_action_rate=round(heal_then_action_ok / max(1, len(outcomes)), 4),
         heal_heldout_success_rate=float(agg["heal_success_rate"]),
@@ -980,4 +997,267 @@ def run_live_saucedemo_healing_subset(
         avg_cost_usd=float(agg["avg_cost_usd"]),
         threshold_sweep=compute_threshold_sweep(outcomes),
         outcomes=outcomes,
+    )
+
+
+def run_paired_live_and_replay_healing(
+    *,
+    pages_dir: Path,
+    prompts_dir: Path,
+    confidence_threshold: float = 0.85,
+) -> tuple[BaselineSummary, BaselineSummary]:
+    """Run all 42 paired cases on live SauceDemo AND offline HTML replay side-by-side."""
+    from benchmarks.datasets.healing_paired_cases import get_paired_healing_cases
+
+    paired_cases = get_paired_healing_cases()
+    offline_cases = [c.to_offline_case() for c in paired_cases]
+
+    # 1. Offline replay side
+    offline_mock = _build_heal_mock_adapter(
+        offline_cases, pages_dir, prompts_dir, behavior=MockBehavior.CORRECT
+    )
+    replay_summary = run_healing_baseline(
+        offline_cases,
+        pages_dir=pages_dir,
+        prompts_dir=prompts_dir,
+        baseline_name="paired_replay",
+        provider="mock",
+        ranking_mode=RankingMode.FULL_PIPELINE,
+        llm=offline_mock,
+        confidence_threshold=confidence_threshold,
+    )
+
+    # 2. Live SauceDemo side (untuned agent, identical ranking/validation logic)
+    sanitizer = DOMSanitizer()
+    embedder = HashEmbedder()
+    gate = LocatorValidationGate(action_timeout_ms=3500.0)
+    template = load_prompt(prompts_dir, "heal_v1")
+    live_outcomes: list[HealingCaseOutcome] = []
+    heal_then_action_ok = 0
+
+    with (
+        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir,
+        sync_playwright() as pw,
+    ):
+        tmp_path = Path(tmp_dir)
+        store = KnowledgeStore(
+            db_path=tmp_path / "paired_live.db",
+            index_path=tmp_path / "paired_live.faiss",
+            embedder=embedder,
+        )
+        browser = pw.chromium.launch(headless=True)
+        verify_context = browser.new_context()
+        verify_page = verify_context.new_page()
+        try:
+            for pc in paired_cases:
+                context = browser.new_context(viewport={"width": 1280, "height": 800})
+                page = context.new_page()
+                try:
+                    page.goto("https://www.saucedemo.com/", wait_until="domcontentloaded")
+                    if pc.page_name != "login":
+                        page.get_by_placeholder("Username").fill("standard_user")
+                        page.get_by_placeholder("Password").fill("secret_sauce")
+                        page.get_by_role("button", name="Login").click()
+                        page.locator(".inventory_list").wait_for(state="visible", timeout=10_000)
+                    if pc.page_name in {"cart", "checkout_step_one"}:
+                        page.locator("#add-to-cart-sauce-labs-backpack").click()
+                        page.locator("a.shopping_cart_link").click()
+                        page.locator("#checkout").wait_for(state="visible", timeout=10_000)
+                    if pc.page_name == "checkout_step_one":
+                        page.locator("#checkout").click()
+                        page.locator("#first-name").wait_for(state="visible", timeout=10_000)
+
+                    base_html = page.content()
+                    offline_equiv = pc.to_offline_case()
+                    fp = _extract_lkg_fingerprint(base_html, offline_equiv, sanitizer)
+                    spec = MutationSpec(
+                        mutation_id=pc.case_id,
+                        mutation_type=pc.mutation_type,
+                        target_selector=pc.target_selector,
+                        original_locator=pc.original_locator,
+                        seed=pc.seed,
+                        target_attribute=pc.target_attribute,
+                        replacement_text=pc.replacement_text,
+                        replacement_tag=pc.replacement_tag,
+                    )
+                    gt = mutate_live_page(page, spec)
+                    sanity = verify_mutation_sanity(page, gt)
+                    mutated_html = page.content()
+
+                    mock = MockLLMAdapter(behavior=MockBehavior.CORRECT)
+                    cands = extract_dom_candidates(mutated_html, sanitizer)
+                    if cands:
+                        dom_s = [score_dom_similarity(fp, c) for c in cands]
+                        emb_s = score_embedding_similarity(fp, cands, embedder)
+                        comb = sorted(
+                            [
+                                (i, round(0.65 * dom_s[i] + 0.35 * emb_s[i], 4))
+                                for i in range(len(cands))
+                            ],
+                            key=lambda x: x[1],
+                            reverse=True,
+                        )
+                        top_idx, top_score = comb[0]
+                        top_idxs = [i for i, _ in comb[:3]]
+                        lines = [
+                            sanitizer.wrap_untrusted(
+                                f"candidate_{idx}",
+                                (
+                                    f"index={idx} locator={cands[idx].synthesized_locator} "
+                                    f"tag={cands[idx].tag} role={cands[idx].role} "
+                                    f"name={cands[idx].accessible_name} "
+                                    f"attrs={cands[idx].attributes}"
+                                ),
+                                max_chars=500,
+                            )
+                            for idx in top_idxs
+                        ]
+                        sys_p, user_p = template.render(
+                            original_locator=pc.original_locator,
+                            fingerprint_summary=_fingerprint_to_text(fp),
+                            candidates_block="\n".join(lines),
+                        )
+                        mock.register_fixture(
+                            MockFixtureEntry(
+                                key=compute_prompt_hash(template.version, user_p, sys_p),
+                                prompt_version=template.version,
+                                response={
+                                    "selected_index": top_idx,
+                                    "confidence": round(min(0.96, max(0.75, top_score + 0.08)), 4),
+                                    "rationale": f"Paired live top candidate index={top_idx}.",
+                                },
+                            )
+                        )
+
+                    agent = LocatorHealingAgent(
+                        embedder=embedder,
+                        llm=mock,
+                        knowledge_store=store,
+                        validation_gate=gate,
+                        sanitizer=sanitizer,
+                        prompts_dir=prompts_dir,
+                        ranking_mode=RankingMode.FULL_PIPELINE,
+                        confidence_threshold=confidence_threshold,
+                    )
+                    act: Literal["click", "fill", "select_option", "none"] = (
+                        "fill"
+                        if pc.intended_action == "fill"
+                        else ("select_option" if pc.intended_action == "select_option" else "click")
+                    )
+                    decision = agent.heal(
+                        HealRequest(
+                            test_id=pc.case_id,
+                            page_name=pc.page_name,
+                            original_locator=pc.original_locator,
+                            current_dom=mutated_html,
+                            fingerprint=fp,
+                            action_spec=ActionSpec(
+                                action=act,
+                                value=pc.action_value,
+                                post_action_selector=pc.live_post_action_selector,
+                                post_action_expected_text=pc.live_post_action_expected_text,
+                            ),
+                        ),
+                        page=page,
+                    )
+
+                    abstained = decision.action in {
+                        DecisionAction.ABSTAIN,
+                        DecisionAction.HUMAN_REVIEW,
+                    }
+                    healed = False
+                    false_heal = False
+                    if not abstained and decision.new_locator is not None:
+                        verify_page.set_content(mutated_html, wait_until="domcontentloaded")
+                        gt_attr = verify_page.locator(decision.new_locator).first.get_attribute(
+                            "data-sentinel-gt"
+                        )
+                        if gt_attr == pc.case_id and decision.validation_gate.passed:
+                            healed = True
+                            heal_then_action_ok += 1
+                        else:
+                            false_heal = True
+
+                    live_outcomes.append(
+                        HealingCaseOutcome(
+                            case_id=pc.case_id,
+                            mutation_type=pc.mutation_type,
+                            page_name=pc.page_name,
+                            split="held_out",
+                            sanity_valid=sanity.valid,
+                            healed=healed,
+                            false_heal=false_heal,
+                            abstained=abstained,
+                            confidence=decision.confidence,
+                            proposed_locator=decision.new_locator,
+                            failed_gates=[
+                                c.name
+                                for c in decision.validation_gate.checks
+                                if not c.passed and c.detail != "Abstained before gate"
+                            ],
+                            latency_ms=decision.explainability.latency_ms,
+                            cost_usd=decision.explainability.cost_usd,
+                            notes=decision.rationale[:180],
+                        )
+                    )
+                finally:
+                    context.close()
+        finally:
+            verify_context.close()
+            browser.close()
+
+    live_agg = compute_healing_metrics(live_outcomes)
+    by_mut, by_page, decoy_slice = compute_healing_slices(live_outcomes)
+    heal_ece, heal_bins = compute_healing_ece(live_outcomes)
+    n_live = len(live_outcomes)
+    n_live_healed = sum(1 for o in live_outcomes if o.healed)
+    n_live_false = sum(1 for o in live_outcomes if o.false_heal)
+    live_summary = BaselineSummary(
+        run_id=f"paired_live-{uuid.uuid4().hex[:8]}",
+        baseline_name="paired_live",
+        provider="mock",
+        total_cases=int(live_agg["total_cases"]),
+        valid_sanity_cases=int(live_agg["valid_sanity_cases"]),
+        heal_success_rate=float(live_agg["heal_success_rate"]),
+        heal_ci_95=wilson_ci(n_live_healed, n_live),
+        false_heal_rate=float(live_agg["false_heal_rate"]),
+        false_heal_ci_95=wilson_ci(n_live_false, n_live),
+        abstention_rate=float(live_agg["abstention_rate"]),
+        heal_then_action_rate=round(heal_then_action_ok / max(1, n_live), 4),
+        heal_heldout_success_rate=float(live_agg["heal_success_rate"]),
+        heal_heldout_false_heal_rate=float(live_agg["false_heal_rate"]),
+        heal_ece=heal_ece,
+        heal_calibration_bins=heal_bins,
+        slice_by_mutation=by_mut,
+        slice_by_page=by_page,
+        decoy_slice=decoy_slice,
+        execution_mode="live_saucedemo",
+        avg_latency_ms=float(live_agg["avg_latency_ms"]),
+        avg_cost_usd=float(live_agg["avg_cost_usd"]),
+        threshold_sweep=compute_threshold_sweep(live_outcomes),
+        outcomes=live_outcomes,
+    )
+    return live_summary, replay_summary
+
+
+def run_hard_decoy_healing_slice(
+    *,
+    pages_dir: Path,
+    prompts_dir: Path,
+    confidence_threshold: float = 0.85,
+) -> BaselineSummary:
+    """Evaluate the 12 blind-authored hard-decoy cases without any tuning."""
+    from benchmarks.datasets.healing_hard_decoy_cases import get_hard_decoy_healing_cases
+
+    cases = get_hard_decoy_healing_cases()
+    mock = _build_heal_mock_adapter(cases, pages_dir, prompts_dir, behavior=MockBehavior.CORRECT)
+    return run_healing_baseline(
+        cases,
+        pages_dir=pages_dir,
+        prompts_dir=prompts_dir,
+        baseline_name="hard_decoy_slice",
+        provider="mock",
+        ranking_mode=RankingMode.FULL_PIPELINE,
+        llm=mock,
+        confidence_threshold=confidence_threshold,
     )

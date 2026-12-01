@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 from benchmarks.schemas import (
@@ -271,6 +272,27 @@ def compute_split_composition(cases: Sequence[HealingBenchmarkCase]) -> list[Spl
             )
         )
     return out
+
+
+def wilson_ci(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:
+    """Compute Wilson score 95% confidence interval ``(low, high)`` in ``[0.0, 1.0]``."""
+    if total <= 0:
+        return (0.0, 0.0)
+    p = max(0.0, min(1.0, successes / total))
+    z2 = z * z
+    denom = 1.0 + z2 / total
+    center = (p + z2 / (2.0 * total)) / denom
+    half = (z / denom) * math.sqrt((p * (1.0 - p) / total) + (z2 / (4.0 * total * total)))
+    return (round(max(0.0, center - half), 4), round(min(1.0, center + half), 4))
+
+
+def format_rate_with_ci(successes: int, total: int) -> str:
+    """Format a rate with fraction and Wilson 95% CI, e.g. 50.0% (7/14, 95% CI [26.8%, 73.2%])."""
+    if total <= 0:
+        return "n/a"
+    lo, hi = wilson_ci(successes, total)
+    pct = (successes / total) * 100.0
+    return f"{pct:.1f}% ({successes}/{total}, 95% CI [{lo * 100:.1f}%, {hi * 100:.1f}%])"
 
 
 def compute_healing_ece(

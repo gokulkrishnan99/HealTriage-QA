@@ -12,6 +12,8 @@ from benchmarks.baselines.triage_baselines import (
     run_rules_only_triage_baseline,
 )
 from benchmarks.datasets.healing_full_cases import get_full_healing_cases
+from benchmarks.datasets.healing_hard_decoy_cases import get_hard_decoy_healing_cases
+from benchmarks.datasets.healing_paired_cases import get_paired_healing_cases
 from benchmarks.datasets.healing_seed_cases import get_seed_healing_cases
 from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.metrics import (
@@ -22,6 +24,8 @@ from benchmarks.metrics import (
     compute_healing_slices,
     compute_split_composition,
     compute_threshold_sweep,
+    format_rate_with_ci,
+    wilson_ci,
 )
 from benchmarks.report import (
     render_healing_calibration_table,
@@ -292,3 +296,20 @@ def test_healing_slices_and_calibration_report() -> None:
     assert "Healing Confidence Calibration" in cal_md
     slices_md = render_healing_slices_markdown(summary)
     assert "decoy_subset" in slices_md
+
+
+def test_wilson_ci_paired_and_hard_decoy_datasets() -> None:
+    lo, hi = wilson_ci(7, 14)
+    assert 0.25 < lo < 0.5 < hi < 0.75
+    assert wilson_ci(0, 0) == (0.0, 0.0)
+    formatted = format_rate_with_ci(7, 14)
+    assert "50.0% (7/14, 95% CI" in formatted
+
+    paired = get_paired_healing_cases()
+    assert len(paired) == 42
+    for mtype in MutationType:
+        assert sum(1 for c in paired if c.mutation_type == mtype) == 6
+
+    hard_decoys = get_hard_decoy_healing_cases()
+    assert len(hard_decoys) >= 10
+    assert all(c.is_decoy for c in hard_decoys)

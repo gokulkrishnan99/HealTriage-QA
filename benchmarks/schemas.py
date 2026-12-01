@@ -30,6 +30,7 @@ class HealingBenchmarkCase(BaseModel):
     is_decoy: bool = False
     is_adversarial: bool = False
     decoy_html: str | None = None
+    decoy_container_selector: str | None = None
     description: str = ""
 
 
@@ -147,7 +148,9 @@ class BaselineSummary(BaseModel):
     total_cases: int = Field(..., ge=0)
     valid_sanity_cases: int = Field(..., ge=0)
     heal_success_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    heal_ci_95: tuple[float, float] | None = None
     false_heal_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    false_heal_ci_95: tuple[float, float] | None = None
     abstention_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     correct_abstention_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     heal_then_action_rate: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -176,5 +179,9 @@ class BaselineSummary(BaseModel):
     gate_rejection_counts: dict[str, int] = Field(default_factory=dict)
     risk_time_saved_pct: float | None = Field(default=None, ge=0.0, le=100.0)
     risk_escape_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    risk_recall: float | None = Field(default=None, ge=0.0, le=1.0)
+    risk_apfd: float | None = Field(default=None, ge=0.0, le=1.0)
+    risk_escape_count: int | None = Field(default=None, ge=0)
+    risk_total_failing: int | None = Field(default=None, ge=0)
     threshold_sweep: list[ThresholdSweepPoint] = Field(default_factory=list)
     outcomes: list[HealingCaseOutcome] = Field(default_factory=list)

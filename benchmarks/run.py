@@ -9,8 +9,10 @@ from pathlib import Path
 
 from benchmarks.baselines.healing_baselines import (
     run_all_phase4_healing_baselines,
+    run_hard_decoy_healing_slice,
     run_healing_baseline,
     run_live_saucedemo_healing_subset,
+    run_paired_live_and_replay_healing,
 )
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
 from benchmarks.baselines.triage_baselines import (
@@ -102,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
             "healing-dev",
             "healing",
             "healing-live",
+            "healing-paired",
+            "healing-hard-decoys",
             "triage",
             "triage-kafka",
         ],
@@ -148,6 +152,26 @@ def main(argv: list[str] | None = None) -> int:
         _print_heal_summary(live_res)
         print(render_healing_slices_markdown(live_res))
         print(render_healing_calibration_table(live_res))
+        return 0
+
+    if args.baseline == "healing-paired":
+        paired_live, paired_replay = run_paired_live_and_replay_healing(
+            pages_dir=pages_dir, prompts_dir=prompts_dir
+        )
+        store.save(paired_live)
+        store.save(paired_replay)
+        _print_heal_summary(paired_live)
+        _print_heal_summary(paired_replay)
+        print(render_healing_slices_markdown(paired_live))
+        print(render_healing_slices_markdown(paired_replay))
+        print(render_healing_calibration_table(paired_live))
+        return 0
+
+    if args.baseline == "healing-hard-decoys":
+        hd_res = run_hard_decoy_healing_slice(pages_dir=pages_dir, prompts_dir=prompts_dir)
+        store.save(hd_res)
+        _print_heal_summary(hd_res)
+        print(render_healing_slices_markdown(hd_res))
         return 0
 
     if args.baseline in {"all", "no_ai_retry", "healing"}:

@@ -552,8 +552,22 @@ def remove_element_from_html(html: str, selector: str) -> str:
     return root.to_html()
 
 
-def inject_decoy_into_html(html: str, decoy_html: str) -> str:
-    """Inject a decoy element snippet before ``</body>`` to stress false-heal resistance."""
+def inject_decoy_into_html(
+    html: str,
+    decoy_html: str,
+    *,
+    container_selector: str | None = None,
+) -> str:
+    """Inject a decoy snippet into ``container_selector`` (or before ``</body>``)."""
+    if container_selector:
+        # Insert directly inside matching opening container tag via AST serialization
+        root = _parse_html(html)
+        host = _find_first_matching(root, container_selector)
+        if host is not None:
+            decoy_root = _parse_html(decoy_html)
+            for child in decoy_root.children:
+                host.append(child)
+            return root.to_html()
     if "</body>" in html:
         return html.replace("</body>", f"{decoy_html}\n</body>", 1)
     return html + decoy_html

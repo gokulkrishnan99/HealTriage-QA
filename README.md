@@ -29,18 +29,46 @@
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
 
+### Live SauceDemo vs. Offline Replay Healing Comparison (Paired `n=42` + Original `n=14`)
+
+> **Important:** Offline HTML replay (`86.7%` on `n=120`, ECE `0.0471`; `92.9%` on paired `n=42`) is an **upper bound** on static snapshots. Live browser reality on `https://www.saucedemo.com` is lower (**`61.9%`** on `n=42`, ECE `0.3374`; **`50.0%`** on the initial `n=14` slice, ECE `0.4563`) with **`0` false heals** across every run. Because `n=14` and `n=42` have wide statistical uncertainty, Wilson 95% intervals are shown below alongside every rate.
+
+| Benchmark Mode & Sample | Cases (Valid Sanity) | Heal Success Rate (95% Wilson CI) | False-Heal Rate (95% Wilson CI) | Abstention Rate | Healing ECE |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Paired Live SauceDemo (`n=42`)** | 42 (42 valid) | **61.9%** (`26/42`, CI `[46.8%, 75.0%]`) | **0.0%** (`0/42`, CI `[0.0%, 8.4%]`) | 38.1% (`16/42`) | **0.3374** |
+| **Paired Offline Replay (`n=42`)** | 42 (42 valid) | **92.9%** (`39/42`, CI `[81.0%, 97.5%]`) | **0.0%** (`0/42`, CI `[0.0%, 8.4%]`) | 7.1% (`3/42`) | **0.0204** |
+| **Initial Live Subset (`n=14`)** | 14 (14 valid) | **50.0%** (`7/14`, CI `[26.8%, 73.2%]`) | **0.0%** (`0/14`, CI `[0.0%, 21.5%]`) | 50.0% (`7/14`) | **0.4563** |
+| **Full Offline Replay (`n=120`)** | 120 (120 valid) | **86.7%** (`104/120`, CI `[79.4%, 91.6%]`) | **0.0%** (`0/120`, CI `[0.0%, 3.1%]`) | 13.3% (`16/120`) | **0.0471** |
+
+- **Why the Calibration Gap Exists (`0.0204` Replay vs. `0.3374` Live):** Lexical/DOM matching assigns confidence `[0.90, 1.00]` (mean `0.9565` on `n=42`) identically in both environments, matching `92.9%` empirical accuracy on static HTML (`ECE = 0.0204`), whereas live React SPA mutations trigger JS/CSS runtime side-effect failures (`61.9%` empirical accuracy → `0.3374` gap) that static DOM features cannot predict.
+- **Root-Cause Classification of Live Abstentions (No Agent Tuning Performed):**
+  - **Initial `n=14` Live Subset (`7` abstentions):** **`6/7` Chaos Mutator React/CSS artifacts** (`live_moved_01`, `live_moved_02`, `live_wrap_02`, `live_tag_02` detach React synthetic event bindings when nodes move/replace so clicks no longer navigate; `live_text_01` overwrites inner DOM/text on a React button; `live_cls_02` strips `.shopping_cart_link` CSS dimensions causing `visible=False`) vs. **`1/7` genuine healer limit** (`live_text_02` on `#react-burger-menu-btn` picked `"Close Menu"` instead of the text-mutated `"MenuNav"` button, rejected cleanly by `unique_match`).
+  - **Paired `n=42` Live Run (`16` abstentions):** **`15/16` Chaos Mutator React/CSS artifacts** (React handler loss / router transition timing on `pair_cls_04/06`, `pair_txt_04/05`, `pair_mov_01/02/06`, `pair_wrp_02/03/04`, `pair_tag_02/03/04/05`, and CSS `0x0` collapse on `pair_cls_02`) vs. **`1/16` genuine healer limit** (`pair_txt_02` `#react-burger-menu-btn` matched `"Close Menu"`). By contrast, on the identical offline fixtures (`n=42`), the only `3` failures were `pair_cls_02`, `pair_wrp_03`, and `pair_tag_03` (`a.shopping_cart_link` selector synthesis). Full case logs in [docs/limitations.md](docs/limitations.md).
+
+### Gate-Coverage Honesty & Unit-Level Proof
+
+- **Confidence `0.99` Did Not Save Bad Heals — The Gate Did:** In `rules_llm_plausible_wrong` (`confidence = 0.99` on every suggestion), `110/110` wrong targets were rejected (`0` leaked), broken down by first failing gate: `unique_match = 17`, `visible = 0`, `enabled = 0`, `actionable = 6`, `action_succeeds = 0`, `post_action_state_matches = 87`. Confidence thresholding alone would have passed every single one; deterministic post-action state and gate checks are the actual safety mechanism.
+- **Unit-Level Proof of All 6 Gates (Not Benchmark Numbers):** Because benchmark `plausible_wrong` never triggered `visible`, `enabled`, or `action_succeeds` individually (`0` counts), targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_validation_gate.py) verify with crafted candidates (duplicate matches, hidden node, disabled node, overlay-intercepted trial click, throwing click action, and mismatched post-action DOM state) that **all 6 gates can independently reject** when earlier gates pass.
+- **Anti-Oracle-Leakage Test:** Unit test `test_post_action_assertions_never_reference_ground_truth_or_sentinel_gt` verifies pre-mutation post-action assertions never reference `data-sentinel-gt` or ground-truth IDs and that `extract_dom_candidates` strips all `data-sentinel-*` attributes.
+
+### Hard-Decoy Slice (`--baseline healing-hard-decoys`, Separate Blind `n=12`)
+
+- **Blind-authored near-identical UI traps** ([healing_hard_decoy_cases.py](benchmarks/datasets/healing_hard_decoy_cases.py)): same-container clones (`.cart_footer`, `.item_pricebar`, `.pricebar`, `#login-form`, `.checkout_buttons`), identical visible text + role (`Checkout`, `Remove`, `Cancel`, `Continue`), duplicated inventory buttons, and cloned inputs with swapped `data-test`/`placeholder`/`name`.
+- **Measured result (zero agent tuning):** **`7/12` passed mutation sanity** (`original_locator` broke) and **`7/7` healed (`100.0%`, 95% CI `[64.6%, 100.0%]`, `0/7` false heals)**; overall **`12/12` (`100.0%`, 95% CI `[75.8%, 100.0%]`)** targeted the true node (`ECE = 0.0475`).
+- **Why `5/12` failed mutation sanity (`hdec_05, 07, 09, 11, 12`):** When a cloned decoy steals the exact removed attribute or class (`[data-test="username"]`, `[placeholder="First Name"]`, `[name="postalCode"]`, `input.btn_primary`), `original_locator` still matches `1` node (the wrong clone!) instead of failing in Playwright—so `verify_mutation_sanity` flags those 5 cases cleanly as broken-selector non-failures.
+
 ### Baseline Suite Stability (5x Consecutive SauceDemo E2E Runs — Live Site)
 - **Pre-fix (synchronous `.is_visible()`):** 2/5 full suite passes (`47/50` test executions, `6.0%` flake rate; `test_complete_checkout_smoke` intermittently failed immediately after `finish_checkout()`).
 - **Post-fix (Playwright auto-waiting `wait_for` + web-first `expect(...)`):** **5/5 full suite passes (`50/50` test executions, `0.0%` flake rate)**.
-- **Offline Replay vs. Live Runs:** The 120-case healing benchmark runs deterministically in `offline_html_replay` mode against saved SauceDemo HTML snapshots (`benchmarks/fixtures/pages/`); the E2E suite and the 14-case `healing-live` subset run live against `https://www.saucedemo.com`.
+- **Offline Replay vs. Live Runs:** The `120`-case and `42`-case `offline_html_replay` suites run deterministically against saved SauceDemo HTML snapshots ([benchmarks/fixtures/pages/](benchmarks/fixtures/pages)); E2E tests and the live healing runs target `https://www.saucedemo.com`.
 
-### Phase 4 Addendum: Honest Healing Calibration, Slices & Plausible-Wrong Gate Proof
+### Phase 4 Addendum: Honest Healing Calibration & Slice Breakdowns
 
-- **Confidence Discrimination Caveat (`rules_llm:mock`):** Heal rate stays **flat at `86.7%`** across thresholds `0.50`–`0.85` (`104/120`, `0.0%` false-heal at every threshold), dropping only at `0.90` (`85.8%`) and `0.95` (`78.3%`). Consequently, **confidence is not yet discriminative on this dataset** and does not yet justify `0.85` empirically (`heal_ece = 0.0471` offline; `0.4563` live).
+- **Confidence Discrimination Caveat (`rules_llm:mock`):** Heal rate stays **flat at `86.7%`** across thresholds `0.50`–`0.85` (`104/120`, `0.0%` false-heal at every threshold), dropping only at `0.90` (`85.8%`) and `0.95` (`78.3%`). Consequently, **confidence is not yet discriminative on this dataset** and does not yet justify `0.85` empirically (`heal_ece = 0.0471` offline; `0.3374` live `n=42`).
 - **Split Composition (`dev` 77.8% vs `held_out` 90.5%):** `dev` contains **`36` cases** (`28` standard mutations, `4` decoy/adversarial, `4` impossible = **`11.1%` impossible**), whereas `held_out` contains **`84` cases** (`70` standard mutations, `8` decoy/adversarial, `6` impossible = **`7.1%` impossible**). Because impossible cases correctly abstain, `dev` has a lower raw heal percentage.
 
 <details>
-<summary>Expand Measured Breakdowns: Threshold Sweep, Healing Calibration, Per-Mutation/Page/Decoy Slices, Plausible-Wrong Gates & Live SauceDemo Subset</summary>
+<summary>Expand Measured Breakdowns: Threshold Sweep, Healing Calibration & Per-Mutation/Page/Decoy Slices</summary>
 
 #### Healing Confidence Calibration (`rules_llm:mock`, `ECE = 0.0471`)
 
@@ -66,7 +94,7 @@
 | page:`inventory` | 49 | 38 | 11 | 0 | 77.5% |
 | page:`cart` | 27 | 26 | 1 | 0 | 96.3% |
 | page:`checkout_step_one` | 22 | 22 | 0 | 0 | 100.0% |
-| **decoy_subset (adversarial + injection)** | **12** | **12** | **0** | **0** | **100.0%** |
+| **decoy_subset (initial 12)** | **12** | **12** | **0** | **0** | **100.0%** |
 
 #### Gate-by-Gate Rejection Breakdown (`mock_wrong` vs `mock_plausible_wrong`, 110 non-impossible cases)
 
@@ -75,24 +103,17 @@
 | `rules_llm_wrong_mock` | 110 | 110 | 0 | 0 | 0 | 0 | 7 | 5 | 98 |
 | `rules_llm_plausible_wrong` *(real visible enabled WRONG target / decoys)* | 110 | 110 | 0 | 17 | 0 | 0 | 6 | 0 | 87 |
 
-#### Live SauceDemo Subset (`--baseline healing-live`, `execution_mode=live_saucedemo`, 14 cases)
-
-- **Measured result:** `14/14` valid sanity, **`7/14` healed (`50.0%`)**, **`0/14` false-healed (`0.0%`)**, `7/14` safely abstained (`50.0%`), `heal_ece = 0.4563`, avg latency `90.57 ms`.
-- **Slice detail:** `id_rename` 2/2 (100%), `attribute_removal` 2/2 (100%), `class_change` 1/2 (50%), `wrapper_added` 1/2 (50%), `tag_replaced` 1/2 (50%), `text_change` 0/2 (0%), `element_moved` 0/2 (0%).
-- **Why live React SPA differs from offline HTML replay:** Directly mutating React-managed DOM nodes (`element_moved`, `tag_replaced` on `#cancel`, `class_change` on `a.shopping_cart_link`) can detach React's synthetic event handlers or remove badge styling visibility; the 6-point gate detects those broken side effects (`post_action_state_matches`, `visible`, `unique_match`) and safely abstains instead of emitting false heals.
-
 </details>
 
-### Phase 5: Observability, Explainability HTML & Kafka Event Evidence
+### Phase 5: Observability, Explainability HTML & Replayed Kafka Envelopes
 
 - **Prometheus + FastAPI `/metrics` (No Pushgateway):** `sentinel.api.app` serves `/health`, `/metrics`, `/decisions`, and `/explainability` reading directly from local SQLite (`data/sentinel.db` and `data/benchmarks.db`) with strict low-cardinality label sanitization (no CSS/XPath selectors, URLs, or PII in metric labels).
 - **Provisioned Grafana Dashboard (`dashboards/sentinel-overview.json`):** Unit tests statically verify `docker-compose.yml`, Prometheus scrape config, Grafana provisioning YAML/JSON, and assert every `sentinel_*` metric queried in Grafana is exported by `/metrics`.
 - **OpenTelemetry Tracing:** `sentinel.observability.tracing` defaults to local `data/traces.jsonl` (`JSONLSpanExporter`) with optional OTLP export only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, capturing `sentinel.triage`, `sentinel.heal`, and `sentinel.validation_gate` plus all 6 child gate spans (`sentinel.gate.*`).
 - **XSS-Safe Explainability HTML Report:** `.\scripts\tasks.ps1 explainability-report` (or `make explainability-report`) renders an offline CSP-protected static report (`data/explainability_report.html`) with `PIIRedactor` + strict `html.escape(..., quote=True)`.
-- **Separate Kafka-Plugin Event Triage Slice (`--baseline triage-kafka`, `10` cases):** Evaluates `KafkaEventEvidenceProvider` (`src/sentinel/agents/kafka_plugin.py`) in `kafka_envelope_replay` mode across missing (`3`), late (`3`), malformed/error (`2`), and healthy (`2`) `order.confirmed` envelopes (kept strictly separate from Phase 3 simulated fixtures):
-  - `triage_kafka_rules_only`: **`10/10` (`100.0%` Acc / `100.0%` Macro F1)**, LLM route `0.0%`, ECE `0.1650`
-  - `triage_kafka_rules_llm:mock`: **`10/10` (`100.0%` Acc / `100.0%` Macro F1)**, LLM route `10.0%`, ECE `0.1390`
-- **Docker Compose & Kafka Profile Status (`NOT RUNTIME-VERIFIED`):** `docker-compose.yml` wires `sentinel-api`, `prometheus`, `grafana`, plus optional `profiles: ["kafka"]` (`redpanda` + `order-event-demo`). Because neither Docker nor `promtool` is installed on this host, **Docker Compose container startup, live Prometheus scraping, Grafana rendering, and live Redpanda broker messaging are `NOT RUNTIME-VERIFIED`** locally (verified statically and in-process via FastAPI/SQLite unit tests).
+- **Replayed Kafka Envelopes Triage Check (`--baseline triage-kafka`, `10` cases, `kafka_envelope_replay`):** Exercises `KafkaEventEvidenceProvider` ([kafka_plugin.py](src/sentinel/agents/kafka_plugin.py)) on serialized message envelopes (**NOT** a live broker, **NOT RUNTIME-VERIFIED** against Redpanda):
+  - **`9/10` easy by construction via deterministic rules:** `event:order.confirmed` rule fired `BACKEND` on all `8/8` `MISSING` (3), `LATE` (3), and `ERROR`/malformed (2) envelopes (`triage_kafka_rules_only`: `10/10`, ECE `0.1650`); `stacktrace` locator rule fired on `1/10`; only `1/10` (`kfk_ok_assert_02` weak `AssertionError`) routed to Mock LLM (`triage_kafka_rules_llm:mock`: `10/10`, LLM route `10.0%`, ECE `0.1390`).
+- **Docker Compose & Kafka Profile Status (`NOT RUNTIME-VERIFIED`):** `docker-compose.yml` wires `sentinel-api`, `prometheus`, `grafana`, plus optional `profiles: ["kafka"]` (`redpanda` + `order-event-demo`). Because neither Docker nor `promtool` is installed on this host, **Docker Compose container startup, live Prometheus scraping, Grafana rendering, and live Redpanda broker messaging remain `NOT RUNTIME-VERIFIED`** locally.
 
 ---
 

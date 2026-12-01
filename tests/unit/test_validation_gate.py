@@ -169,3 +169,86 @@ def test_validation_gate_supports_fill_and_select_option_checks() -> None:
         gate.validate(page, "#bad-select", ActionSpec(action="select_option", value="x")).passed  # type: ignore[arg-type]
         is False
     )
+
+
+def test_each_of_six_gates_can_independently_reject_crafted_candidate() -> None:
+    """Prove all 6 mandatory gates reject independently when earlier gates pass."""
+    gate = LocatorValidationGate()
+
+    # Gate 1: unique_match (zero and multiple matches)
+    r_zero = gate.validate(_FakePage({}), "#missing")  # type: ignore[arg-type]
+    r_dup = gate.validate(_FakePage({".dup": _FakeTarget(count=3)}), ".dup")  # type: ignore[arg-type]
+    assert not r_zero.passed and r_zero.checks[0].name == "unique_match"
+    assert not r_zero.checks[0].passed
+    assert not r_dup.passed and not r_dup.checks[0].passed
+
+    # Gate 2: visible (unique_match=PASS, visible=FAIL)
+    r_vis = gate.validate(_FakePage({"#hid": _FakeTarget(visible=False)}), "#hid")  # type: ignore[arg-type]
+    assert r_vis.checks[0].passed is True
+    assert r_vis.checks[1].name == "visible" and r_vis.checks[1].passed is False
+
+    # Gate 3: enabled (unique_match=PASS, visible=PASS, enabled=FAIL)
+    r_en = gate.validate(_FakePage({"#dis": _FakeTarget(enabled=False)}), "#dis")  # type: ignore[arg-type]
+    assert all(c.passed for c in r_en.checks[:2])
+    assert r_en.checks[2].name == "enabled" and r_en.checks[2].passed is False
+
+    # Gate 4: actionable (unique_match/visible/enabled=PASS, overlay intercepts trial click)
+    r_act = gate.validate(_FakePage({"#cov": _FakeTarget(trial_fails=True)}), "#cov")  # type: ignore[arg-type]
+    assert all(c.passed for c in r_act.checks[:3])
+    assert r_act.checks[3].name == "actionable" and r_act.checks[3].passed is False
+
+    # Gate 5: action_succeeds (gates 1-4=PASS, real action throws)
+    r_exec = gate.validate(_FakePage({"#boom": _FakeTarget(action_fails=True)}), "#boom")  # type: ignore[arg-type]
+    assert all(c.passed for c in r_exec.checks[:4])
+    assert r_exec.checks[4].name == "action_succeeds" and r_exec.checks[4].passed is False
+
+    # Gate 6: post_action_state_matches (gates 1-5=PASS, state does not match baseline)
+    r_post = gate.validate(
+        _FakePage(
+            {
+                "#wrong": _FakeTarget(),
+                "#sentinel-action-log": _FakeTarget(attrs={"data-last-action": "wrong"}),
+            }
+        ),  # type: ignore[arg-type]
+        "#wrong",
+        ActionSpec(
+            action="click",
+            post_action_selector="#sentinel-action-log",
+            post_action_expected_attr=("data-last-action", "expected_action"),
+        ),
+    )
+    assert all(c.passed for c in r_post.checks[:5])
+    assert r_post.checks[5].name == "post_action_state_matches" and r_post.checks[5].passed is False
+
+
+def test_post_action_assertions_never_reference_ground_truth_or_sentinel_gt() -> None:
+    """Prove baseline post-action assertions never leak oracle data-sentinel-gt attributes."""
+    import inspect
+
+    from benchmarks.datasets.healing_full_cases import get_full_healing_cases
+    from benchmarks.datasets.healing_hard_decoy_cases import get_hard_decoy_healing_cases
+    from benchmarks.datasets.healing_paired_cases import get_paired_healing_cases
+
+    from sentinel.agents.healing import extract_dom_candidates
+    from sentinel.validation.sanitizer import DOMSanitizer
+
+    gate_src = inspect.getsource(LocatorValidationGate)
+    assert "data-sentinel-gt" not in gate_src
+    assert "mutation_id" not in gate_src
+
+    for case in [*get_full_healing_cases(), *get_hard_decoy_healing_cases()]:
+        assert "data-sentinel-gt" not in case.expected_action_state
+        assert case.case_id not in case.expected_action_state
+
+    for pcase in get_paired_healing_cases():
+        assert "data-sentinel-gt" not in pcase.live_post_action_selector
+        assert "data-sentinel-gt" not in (pcase.live_post_action_expected_text or "")
+        assert pcase.case_id not in pcase.live_post_action_selector
+
+    cands = extract_dom_candidates(
+        '<button id="x" data-sentinel-gt="secret-id">Checkout</button>',
+        DOMSanitizer(),
+    )
+    assert len(cands) == 1
+    assert "data-sentinel-gt" not in cands[0].attributes
+    assert "data-sentinel-gt" not in cands[0].synthesized_locator
