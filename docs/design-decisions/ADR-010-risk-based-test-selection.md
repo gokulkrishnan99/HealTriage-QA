@@ -1,40 +1,26 @@
-# ADR-010: Risk-Based Test Selection Agent, Real Replay Ground Truth & Causal Splitting
+# ADR-010: Risk-Based Test Selection Agent, Simulated Change History & Causal Splitting
 
-- **Status:** Accepted (Phase 6)
+- **Status:** Accepted (Phase 6, amended in Phase 6 Addendum)
 - **Date:** 2026-12-02
-- **Context:** Target application SauceDemo (`saucedemo.com`) is a public hosted demo SPA with no upstream source repository we can diff. To prove that Risk-Based Test Selection reduces CI regression time safely while keeping defect escape rate strictly measured, we need (1) an explicit definition of "changes" with genuine executable ground truth (no fabricated failure matrices), (2) a test universe large enough (>= 100 cases) for sub-selection to matter, (3) strict temporal causality so future commits never leak into past scores or weights, and (4) explicit separation of chronic flaky noise from change-induced failures.
+- **Context:** Target application SauceDemo (`saucedemo.com`) is a hosted third-party demo site with no upstream source repository or 60-commit git regression log. Furthermore, SentinelAI-QA's own Playwright E2E suite currently has `31` tests (while `tests/unit` has `71`), which is too small for test selection to yield meaningful runtime savings on the repo itself. To build and stress-test the Risk Selection Agent, we use two cleanly separated evaluations: (1) a scripted offline simulation (`is_simulated=True`) across 108/120 tests and 64 commits, and (2) an end-to-end functional CLI demo against real repo git diffs and real `pytest --collect-only` node IDs.
 
-## Decisions
+## Decisions & Provenance Audit
 
-1. **Explicit Definition of Changes & Real Executed Ground Truth:**
-   - A "change-set" in SentinelAI-QA modifies concrete artifacts in this repository that govern test behavior:
-     - App profile config (`apps/saucedemo.yaml`)
-     - Page object modules (`src/sentinel/engine/pages/{login,inventory,cart,checkout}_page.py`)
-     - Offline replay HTML fixtures (`benchmarks/fixtures/pages/{login,inventory,cart,checkout_step_one}.html`) including Chaos DOM Mutator injections (`id_rename`, `class_change`, `attribute_removal`, `text_change`, `element_moved`, `wrapper_added`, `tag_replaced`)
-     - Security sanitizer (`src/sentinel/validation/sanitizer.py`) and triage rules (`src/sentinel/agents/triage.py`).
-   - **Real Execution Ground Truth (`is_simulated=False`):** We construct a **108-test offline executable suite** parameterized across login accounts/fields, inventory products/sorts, cart actions, checkout form validation/totals, app profile settings, sanitization, and triage rules. For each of **64 chronological change-sets** (`c001`–`c064`), the harness **actually executes** all 108 checks against that change-set's real snapshot/mutated DOM/config to record the exact `failing_tests` and per-test durations (`is_simulated=False`).
-   - **Explicit Flaky Noise Injection (`6` Chronic Flaky Tests):** Six designated parametrized tests experience independent seeded random flips (`flaky_failures`, rate `0.25–0.35` uncorrelated with the diff) so we verify whether the Risk Agent separates flaky churn from diff-correlated regressions.
+1. **Simulated Change History (`is_simulated=True`) — Plain Provenance:**
+   - **How commits and failures were produced:** `generate_simulated_change_history` (`benchmarks/datasets/risk_replay_history.py`, renamed from `generate_real_executed_change_history` during the Phase 6 Addendum provenance audit) generates **64 scripted change-sets (`c001`–`c064`)** from a catalog of 22 templates (`chaos:*` ChaosDOMMutator injections on HTML snapshots, `config:timeout_regression`, `security:sanitizer_disabled`, `triage:locator_rule_disabled`, and `clean:*` commits). Every commit sets `is_simulated=True`.
+   - **Where failures come from:** For each scripted commit snapshot, **108 in-memory Python evaluator lambdas** inspect the snapshot DOM (`_locator_exists`, `_locator_text_equals`), app profile dict, sanitizer, or `RulesTriageClassifier`—they do **not** run real Playwright browser E2E tests against live commits. Six designated tests inject independent Bernoulli flip noise (`rng.random() < flaky_rate` in `0.25–0.32`), and durations use deterministic ±10% jitter around scripted base durations.
+   - **Planted Mapping Disclosure:** Both `TestCaseSpec.covered_files` and the `files` touched by each fault template were authored together in the same generator. Consequently, the agent's **`97.6%` recall** on the unshifted `c037`–`c064` slice mainly proves that causal co-failure scoring recovers a planted file-to-fault mapping while filtering 6 noisy flaky tests—**not** that it generalizes under arbitrary organizational code churn.
+   - **Why Distribution-Shift Testing Is Mandatory:** `generate_shifted_simulated_change_history(..., seed=1337)` evaluates **64 new commits (`s001`–`s064`)** with a different seed, **12 new tests (`120` total)**, renamed files (`login_page.py -> auth_login_page.py`, `checkout_page.py -> order_checkout_page.py`, `inventory_page.py -> catalog_grid.py`), and drifted commit paths omitting HTML fixtures—making static `covered_files` partially stale. Weights remain frozen from original `c001`–`c036` (zero re-tuning).
+   - **Why `Run-All` and `Smoke-Only` Share APFD (`0.2504` / `0.2930`):** In `all_node_ids`, the 8 smoke tests occupy positions `0..7`, so `smoke_ids + remaining_ids` forms the **exact same 1..N permutation** as `all_node_ids`. `compute_apfd` scores detection position across the full ordering rather than truncating at budget.
+   - **Root Cause of the 3 Escaped Failures (`c058`):** All 3 missed failures occurred on `c058` (`chaos:login_class`, touching `login.html` + `login_page.py`): `test_user_submit_selector[standard_user|problem_user|performance_glitch_user]`. Under `budget=32`, 8 smoke tests fill slots 1–8 leaving `24` non-smoke slots, which were filled by the 24 faster `login` tests; those 3 slower submit-selector checks (`1.7–1.9s`) lost the tie-break.
 
 2. **Strict Chronological Time Split (Zero Future Leakage):**
-   - Earlier commits **`c001`–`c036` (`36` change-sets)** form the **development / training window** used to fit deterministic weights and initialize historical co-failure counts.
-   - Later commits **`c037`–`c064` (`28` held-out change-sets)** are evaluated causally: when scoring commit `t`, only history with `commit_index < t` is visible. A unit test mutates future commits `>= t` and asserts bit-for-bit identical scores and selections at `t`.
+   - Dev commits `c001`–`c036` (`36` commits) fit `RiskWeights`; held-out commits `c037`–`c064` (`28` commits, `125` scripted failures) and shifted commits `s037`–`s064` (`28` commits, `138` scripted failures) score commit `t` strictly from history `< t` (verified by `test_causal_no_future_leakage_invariant`).
+   - Any `LLMAdapter` may only write `narrative_summary`; risk scores and test selection remain 100% deterministic.
 
-3. **Deterministic Explainable Scoring Model (LLM Never Scores):**
-   - `risk_score(test, diff)` combines five deterministic features fitted/configured from `dev` history:
-     1. **File-to-Test Coverage & Co-Failure Affinity:** learned from prior `(changed_files, non_flaky_failure)` pairs plus static dependency/coverage overlap.
-     2. **Change-Weighted Recent Failure History:** decay-weighted non-flaky failure rate (`0.85**age`), excluding runs flagged as high-flip flaky noise unless those failures correlated with the same files.
-     3. **Historical Defect Density:** normalized prior non-flaky defect count.
-     4. **Flakiness Separation Penalty:** flip rate (`pass <-> fail` transitions over the last `N=10` runs) reduces the score (`-w_flaky * flip_rate`) so chronically flapping tests do not crowd out real regressions at a fixed budget.
-     5. **Duration Efficiency Bonus:** slight preference (`w_dur / duration_s`) for fast, informative checks when risk ties occur.
-   - If an `LLMAdapter` is provided, it may **only** generate `narrative_summary`; weights, rankings, and selected node IDs remain 100% deterministic.
+3. **Real CLI vs. Benchmark Separation:**
+   - `sentinel select` runs `[sys.executable, "-m", "pytest", "--collect-only", "-o", "addopts=", ...]` to discover real pytest node IDs and reads real `git log --name-only` history, writing an `@argfile` list consumable directly by `pytest -o addopts="" @data/selected_tests.txt`.
+   - Because this repo's real suites (`71` unit tests running in `< 12s`; `31` E2E tests) are small, the real CLI output (`8/71` selected) is explicitly documented as a **functional demo, not a savings claim**.
 
 4. **Four Mandatory Safety Nets:**
-   - **Always-Smoke:** All `is_smoke=True` tests are unconditionally selected first.
-   - **Cold-Start Full Run:** With zero prior history, select 100% of the suite.
-   - **Periodic Full-Run Fallback:** Every `full_run_interval` (default 10) runs executes the full suite to prevent blind spots and refresh coverage/duration tables.
-   - **Low-Confidence Fallback:** If max non-smoke risk score falls below `min_confidence`, select the full suite instead of risking silent misses.
-
-## Consequences
-
-- **Positive:** 100% reproducible, zero-network replay evaluation on >= 100 tests and >= 60 real-executed commits with honest escape rates, APFD, and Wilson 95% confidence intervals.
-- **Limitation / Operational Note:** Offline parameterized HTML/config checks run ~1000x faster than launching Chromium per test, enabling 64×108 real executions in seconds; live network/backend timing regressions remain outside pure offline DOM replay. Similarly, `.github/workflows/ci.yml` PR gating is validated statically and marked **`NOT RUN ON GITHUB`** until the repository is pushed.
+   - **Always-Smoke**, **Cold-Start Full Run**, **Periodic Full Run** (`full_run_interval=10`), and **Low-Confidence Full Run** (`min_confidence`).

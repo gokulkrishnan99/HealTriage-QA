@@ -1,9 +1,10 @@
-"""108-test offline executable universe & 64-commit real execution history for Phase 6.
+"""108-test scripted fault-injection universe & 64-commit simulated change history (Phase 6).
 
-Every commit in ``c001``..``c064`` applies deterministic changes to real repo artifacts
-(page fixtures mutated via ChaosDOMMutator, Page Object locator tweaks, app profile
-YAML settings, sanitizer rules, or triage thresholds) and ACTUALLY executes all 108
-test evaluators against that state so ground truth is measured (``is_simulated=False``).
+Every commit in ``c001``..``c064`` is generated deterministically from scripted fault
+templates (ChaosDOMMutator injections, config toggles, and sanitizer/rule flags) paired
+with in-memory Python evaluator lambdas, synthetic +/-10% duration jitter, and 6 seeded
+Bernoulli flaky tests (``is_simulated=True``). It is NOT a history of real repository git
+commits executed via Playwright/pytest.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ class TestCaseSpec(BaseModel):
 
 
 class ChangeSetRecord(BaseModel):
-    """Real executed change-set record with failing tests, flaky noise, and durations."""
+    """Simulated change-set record with scripted failing tests, flaky noise, and durations."""
 
     commit_id: str = Field(..., min_length=1)
     index: int = Field(..., ge=0)
@@ -53,7 +54,7 @@ class ChangeSetRecord(BaseModel):
     failing_tests: list[str] = Field(default_factory=list)
     flaky_failures: list[str] = Field(default_factory=list)
     test_durations_s: dict[str, float] = Field(default_factory=dict)
-    is_simulated: bool = False
+    is_simulated: bool = True
 
 
 @dataclass(frozen=True)
@@ -822,26 +823,9 @@ def _build_executable_universe() -> list[_ExecutableTest]:
     return tests
 
 
-def generate_real_executed_change_history(
-    repo_root: Path,
-    *,
-    seed: int = 42,
-) -> tuple[list[TestCaseSpec], list[ChangeSetRecord]]:
-    """Build 64 chronological change-sets and ACTUALLY execute all 108 tests per commit."""
-    pages_dir = repo_root / "benchmarks" / "fixtures" / "pages"
-    base_html: dict[str, str] = {
-        fname: (pages_dir / fname).read_text(encoding="utf-8")
-        for fname in ("login.html", "inventory.html", "cart.html", "checkout_step_one.html")
-    }
-    base_profile = yaml.safe_load(
-        (repo_root / "apps" / "saucedemo.yaml").read_text(encoding="utf-8")
-    )
-    exec_tests = _build_executable_universe()
-    rng = random.Random(seed)
-    base_ts = datetime(2026, 10, 1, 9, 0, 0, tzinfo=UTC)
-
-    # Catalog of realistic change templates cycled & seeded deterministically across 64 commits
-    change_templates: list[dict[str, Any]] = [
+def _default_change_templates() -> list[dict[str, Any]]:
+    """Catalog of deterministic scripted fault/clean templates for change history."""
+    return [
         # Login DOM / POM mutations
         {
             "fault_kind": "chaos:login_id_rename",
@@ -1079,10 +1063,34 @@ def generate_real_executed_change_history(
         },
     ]
 
+
+def _simulate_commits(
+    repo_root: Path,
+    *,
+    exec_tests: list[_ExecutableTest],
+    change_templates: list[dict[str, Any]],
+    seed: int,
+    commit_prefix: str,
+    step_mul: int,
+    step_add: int,
+    count: int = 64,
+) -> tuple[list[TestCaseSpec], list[ChangeSetRecord]]:
+    """Run deterministic scripted commits and record passing/failing/flaky outcomes."""
+    pages_dir = repo_root / "benchmarks" / "fixtures" / "pages"
+    base_html: dict[str, str] = {
+        fname: (pages_dir / fname).read_text(encoding="utf-8")
+        for fname in ("login.html", "inventory.html", "cart.html", "checkout_step_one.html")
+    }
+    base_profile = yaml.safe_load(
+        (repo_root / "apps" / "saucedemo.yaml").read_text(encoding="utf-8")
+    )
+    rng = random.Random(seed)
+    base_ts = datetime(2026, 10, 1, 9, 0, 0, tzinfo=UTC)
+
     history: list[ChangeSetRecord] = []
-    for idx in range(64):
-        commit_id = f"c{idx + 1:03d}"
-        tpl = change_templates[(idx * 5 + 3) % len(change_templates)]
+    for idx in range(count):
+        commit_id = f"{commit_prefix}{idx + 1:03d}"
+        tpl = change_templates[(idx * step_mul + step_add) % len(change_templates)]
         html_copy = dict(base_html)
         profile_copy = dict(base_profile)
         sanitizer_strict = bool(tpl.get("sanitizer_strict", True))
@@ -1091,7 +1099,7 @@ def generate_real_executed_change_history(
 
         if "spec" in tpl and "page" in tpl:
             spec: MutationSpec = tpl["spec"]
-            mutated_spec = spec.model_copy(update={"seed": spec.seed + idx})
+            mutated_spec = spec.model_copy(update={"seed": spec.seed + idx + seed})
             html_copy[str(tpl["page"])], _ = ChaosDOMMutator([mutated_spec]).mutate_html(
                 base_html[str(tpl["page"])], mutated_spec
             )
@@ -1104,12 +1112,11 @@ def generate_real_executed_change_history(
             checkout_timeout_ms=timeout_ms,
         )
 
-        real_failures: list[str] = []
+        scripted_failures: list[str] = []
         flaky_failures: list[str] = []
         durations: dict[str, float] = {}
         for item in exec_tests:
             nid = item.spec.node_id
-            # Deterministic duration jitter (+/-10%)
             jitter = 0.90 + 0.20 * (
                 (int(hashlib.md5(f"{commit_id}:{nid}".encode()).hexdigest()[:6], 16) % 100) / 100.0
             )
@@ -1117,7 +1124,7 @@ def generate_real_executed_change_history(
 
             passed = item.evaluator(snap)
             if not passed:
-                real_failures.append(nid)
+                scripted_failures.append(nid)
             elif item.spec.is_seeded_flaky and rng.random() < item.spec.flaky_rate:
                 flaky_failures.append(nid)
 
@@ -1128,11 +1135,190 @@ def generate_real_executed_change_history(
                 timestamp_iso=(base_ts + timedelta(hours=idx * 6)).isoformat(),
                 changed_files=list(tpl["files"]),
                 fault_kind=str(tpl["fault_kind"]),
-                failing_tests=real_failures,
+                failing_tests=scripted_failures,
                 flaky_failures=flaky_failures,
                 test_durations_s=durations,
-                is_simulated=False,
+                is_simulated=True,
             )
         )
 
     return [t.spec for t in exec_tests], history
+
+
+def generate_simulated_change_history(
+    repo_root: Path,
+    *,
+    seed: int = 42,
+) -> tuple[list[TestCaseSpec], list[ChangeSetRecord]]:
+    """Build 64 scripted commits across 108 evaluators (``is_simulated=True``)."""
+    return _simulate_commits(
+        repo_root,
+        exec_tests=_build_executable_universe(),
+        change_templates=_default_change_templates(),
+        seed=seed,
+        commit_prefix="c",
+        step_mul=5,
+        step_add=3,
+    )
+
+
+def generate_shifted_simulated_change_history(
+    repo_root: Path,
+    *,
+    seed: int = 1337,
+) -> tuple[list[TestCaseSpec], list[ChangeSetRecord]]:
+    """Distribution-shift simulated history: seed 1337, +12 new tests, renamed files & drift."""
+    exec_tests = _build_executable_universe()
+    new_auth_files = ["src/sentinel/engine/pages/auth_login_page.py"]
+    new_cat_files = ["src/sentinel/engine/pages/catalog_grid.py"]
+    new_chk_files = ["src/sentinel/engine/pages/order_checkout_page.py"]
+
+    shifted_additions: list[tuple[str, str, list[str], float, Callable[[_RepoSnapshot], bool]]] = [
+        (
+            "tests/e2e/test_auth_v2.py::test_auth_login_btn_visible",
+            "login_v2",
+            new_auth_files,
+            1.2,
+            lambda s: _locator_exists(s.html_pages["login.html"], "#login-button"),
+        ),
+        (
+            "tests/e2e/test_auth_v2.py::test_auth_username_field",
+            "login_v2",
+            new_auth_files,
+            1.1,
+            lambda s: _locator_exists(s.html_pages["login.html"], '[data-test="username"]'),
+        ),
+        (
+            "tests/e2e/test_auth_v2.py::test_auth_user_input_wrapper",
+            "login_v2",
+            new_auth_files,
+            1.3,
+            lambda s: _locator_exists(s.html_pages["login.html"], ".form_group > #user-name"),
+        ),
+        (
+            "tests/e2e/test_auth_v2.py::test_auth_submit_button_class",
+            "login_v2",
+            new_auth_files,
+            1.4,
+            lambda s: _locator_exists(s.html_pages["login.html"], "input.submit-button"),
+        ),
+        (
+            "tests/e2e/test_catalog_v2.py::test_catalog_backpack_add",
+            "inventory_v2",
+            new_cat_files,
+            1.6,
+            lambda s: _locator_exists(
+                s.html_pages["inventory.html"], ".pricebar > #add-to-cart-sauce-labs-backpack"
+            ),
+        ),
+        (
+            "tests/e2e/test_catalog_v2.py::test_catalog_sort_attr",
+            "inventory_v2",
+            new_cat_files,
+            1.5,
+            lambda s: _locator_exists(
+                s.html_pages["inventory.html"], '[data-test="product-sort-container"]'
+            ),
+        ),
+        (
+            "tests/e2e/test_catalog_v2.py::test_catalog_cart_badge",
+            "inventory_v2",
+            new_cat_files,
+            1.4,
+            lambda s: _locator_exists(s.html_pages["inventory.html"], "a.shopping_cart_link"),
+        ),
+        (
+            "tests/e2e/test_catalog_v2.py::test_catalog_burger_label",
+            "inventory_v2",
+            new_cat_files,
+            1.3,
+            lambda s: _locator_text_equals(
+                s.html_pages["inventory.html"], "#react-burger-menu-btn", "Open Menu"
+            ),
+        ),
+        (
+            "tests/e2e/test_order_v2.py::test_order_first_name_wrapper",
+            "checkout_v2",
+            new_chk_files,
+            1.3,
+            lambda s: _locator_exists(
+                s.html_pages["checkout_step_one.html"], ".form_group > #first-name"
+            ),
+        ),
+        (
+            "tests/e2e/test_order_v2.py::test_order_postal_id",
+            "checkout_v2",
+            new_chk_files,
+            1.2,
+            lambda s: _locator_exists(s.html_pages["checkout_step_one.html"], "#postal-code"),
+        ),
+        (
+            "tests/e2e/test_order_v2.py::test_order_cancel_slot",
+            "checkout_v2",
+            new_chk_files,
+            1.4,
+            lambda s: _locator_exists(
+                s.html_pages["checkout_step_one.html"], ".checkout_buttons > #cancel"
+            ),
+        ),
+        (
+            "tests/unit/test_order_v2.py::test_order_timeout_budget",
+            "checkout_v2",
+            ["apps/saucedemo.yaml"],
+            0.6,
+            lambda s: s.checkout_timeout_ms >= 5000,
+        ),
+    ]
+    for nid, grp, files, dur, fn in shifted_additions:
+        exec_tests.append(
+            _ExecutableTest(
+                spec=TestCaseSpec(
+                    node_id=nid,
+                    module_group=grp,
+                    is_smoke=False,
+                    covered_files=files,
+                    base_duration_s=dur,
+                    is_seeded_flaky=False,
+                    flaky_rate=0.0,
+                ),
+                evaluator=fn,
+            )
+        )
+
+    rename_map = {
+        "src/sentinel/engine/pages/login_page.py": "src/sentinel/engine/pages/auth_login_page.py",
+        "src/sentinel/engine/pages/checkout_page.py": (
+            "src/sentinel/engine/pages/order_checkout_page.py"
+        ),
+        "src/sentinel/engine/pages/inventory_page.py": "src/sentinel/engine/pages/catalog_grid.py",
+    }
+    shifted_templates: list[dict[str, Any]] = []
+    for tpl in _default_change_templates():
+        updated_files: list[str] = []
+        for fpath in tpl["files"]:
+            if fpath.startswith("benchmarks/fixtures/pages/") and "spec" in tpl:
+                # Mapping drift: commit edits page object/refactored module instead of HTML path
+                continue
+            updated_files.append(rename_map.get(fpath, fpath))
+        if not updated_files:
+            # Fallback to drifted page module path
+            page_name = str(tpl.get("page", ""))
+            if page_name == "login.html":
+                updated_files = ["src/sentinel/engine/pages/auth_login_page.py"]
+            elif page_name == "inventory.html":
+                updated_files = ["src/sentinel/engine/pages/catalog_grid.py"]
+            elif page_name == "cart.html":
+                updated_files = ["src/sentinel/engine/pages/cart_module_v2.py"]
+            else:
+                updated_files = ["src/sentinel/engine/pages/order_checkout_page.py"]
+        shifted_templates.append({**tpl, "files": updated_files})
+
+    return _simulate_commits(
+        repo_root,
+        exec_tests=exec_tests,
+        change_templates=shifted_templates,
+        seed=seed,
+        commit_prefix="s",
+        step_mul=7,
+        step_add=5,
+    )

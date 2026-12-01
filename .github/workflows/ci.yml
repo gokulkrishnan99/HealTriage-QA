@@ -65,14 +65,14 @@ jobs:
       - name: Risk-based test selection (PRs)
         if: github.event_name == 'pull_request'
         run: |
-          poetry run sentinel select --diff origin/main...HEAD --budget 40 --output selected_tests.txt
+          poetry run sentinel select --diff origin/main...HEAD --budget 40 --test-paths tests/e2e --output selected_tests.txt
 
       - name: Run Playwright E2E suite (PR selected vs. full suite on main)
         env:
           SENTINEL_LLM_PROVIDER: mock
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ] && [ -s selected_tests.txt ]; then
-            xargs -a selected_tests.txt poetry run pytest --alluredir=allure-results
+            poetry run pytest -o addopts="" @selected_tests.txt --alluredir=allure-results
           else
             poetry run pytest tests/e2e --alluredir=allure-results
           fi

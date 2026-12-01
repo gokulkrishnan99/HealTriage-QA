@@ -1245,19 +1245,32 @@ def run_hard_decoy_healing_slice(
     pages_dir: Path,
     prompts_dir: Path,
     confidence_threshold: float = 0.85,
-) -> BaselineSummary:
-    """Evaluate the 12 blind-authored hard-decoy cases without any tuning."""
-    from benchmarks.datasets.healing_hard_decoy_cases import get_hard_decoy_healing_cases
-
-    cases = get_hard_decoy_healing_cases()
-    mock = _build_heal_mock_adapter(cases, pages_dir, prompts_dir, behavior=MockBehavior.CORRECT)
-    return run_healing_baseline(
-        cases,
-        pages_dir=pages_dir,
-        prompts_dir=prompts_dir,
-        baseline_name="hard_decoy_slice",
-        provider="mock",
-        ranking_mode=RankingMode.FULL_PIPELINE,
-        llm=mock,
-        confidence_threshold=confidence_threshold,
+) -> dict[str, BaselineSummary]:
+    """Evaluate hard-decoy subsets separately: original_7, replacement_10, combined_17."""
+    from benchmarks.datasets.healing_hard_decoy_cases import (
+        get_hard_decoy_healing_cases,
+        get_original_valid_hard_decoy_cases,
+        get_replacement_hard_decoy_cases,
     )
+
+    slices = {
+        "hard_decoy_original_7": get_original_valid_hard_decoy_cases(),
+        "hard_decoy_replacement_10": get_replacement_hard_decoy_cases(),
+        "hard_decoy_combined_17": get_hard_decoy_healing_cases(),
+    }
+    summaries: dict[str, BaselineSummary] = {}
+    for name, cases in slices.items():
+        mock = _build_heal_mock_adapter(
+            cases, pages_dir, prompts_dir, behavior=MockBehavior.CORRECT
+        )
+        summaries[name] = run_healing_baseline(
+            cases,
+            pages_dir=pages_dir,
+            prompts_dir=prompts_dir,
+            baseline_name=name,
+            provider="mock",
+            ranking_mode=RankingMode.FULL_PIPELINE,
+            llm=mock,
+            confidence_threshold=confidence_threshold,
+        )
+    return summaries

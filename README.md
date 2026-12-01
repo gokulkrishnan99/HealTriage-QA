@@ -18,13 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 3.37 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 80.17 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 78.06 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.12 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.21 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 78.69 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 70.19 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 3.17 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 76.03 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 74.90 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.17 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.22 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 75.87 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 67.74 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -51,11 +51,16 @@
 - **Unit-Level Proof of All 6 Gates (Not Benchmark Numbers):** Because benchmark `plausible_wrong` never triggered `visible`, `enabled`, or `action_succeeds` individually (`0` counts), targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_validation_gate.py) verify with crafted candidates (duplicate matches, hidden node, disabled node, overlay-intercepted trial click, throwing click action, and mismatched post-action DOM state) that **all 6 gates can independently reject** when earlier gates pass.
 - **Anti-Oracle-Leakage Test:** Unit test `test_post_action_assertions_never_reference_ground_truth_or_sentinel_gt` verifies pre-mutation post-action assertions never reference `data-sentinel-gt` or ground-truth IDs and that `extract_dom_candidates` strips all `data-sentinel-*` attributes.
 
-### Hard-Decoy Slice (`--baseline healing-hard-decoys`, Separate Blind `n=12`)
+### Hard-Decoy Slices (`--baseline healing-hard-decoys`, Valid Sanity Cases Only)
 
-- **Blind-authored near-identical UI traps** ([healing_hard_decoy_cases.py](benchmarks/datasets/healing_hard_decoy_cases.py)): same-container clones (`.cart_footer`, `.item_pricebar`, `.pricebar`, `#login-form`, `.checkout_buttons`), identical visible text + role (`Checkout`, `Remove`, `Cancel`, `Continue`), duplicated inventory buttons, and cloned inputs with swapped `data-test`/`placeholder`/`name`.
-- **Measured result (zero agent tuning):** **`7/12` passed mutation sanity** (`original_locator` broke) and **`7/7` healed (`100.0%`, 95% CI `[64.6%, 100.0%]`, `0/7` false heals)**; overall **`12/12` (`100.0%`, 95% CI `[75.8%, 100.0%]`)** targeted the true node (`ECE = 0.0475`).
-- **Why `5/12` failed mutation sanity (`hdec_05, 07, 09, 11, 12`):** When a cloned decoy steals the exact removed attribute or class (`[data-test="username"]`, `[placeholder="First Name"]`, `[name="postalCode"]`, `input.btn_primary`), `original_locator` still matches `1` node (the wrong clone!) instead of failing in Playwright—so `verify_mutation_sanity` flags those 5 cases cleanly as broken-selector non-failures.
+- **Blind-authored near-identical UI traps** ([healing_hard_decoy_cases.py](benchmarks/datasets/healing_hard_decoy_cases.py)): same-container clones (`.cart_footer`, `.item_pricebar`, `.pricebar`, `#login-form`, `.checkout_buttons`), identical visible text + role, and cloned inputs/buttons.
+- **Audit Note on First Batch (`7/12` valid):** In the original 12-case blind batch, **`5/12` (`hdec_05, 07, 09, 11, 12`) failed mutation sanity** because their decoys stole the exact selector targeted by `original_locator` (so `original_locator` still matched 1 wrong clone). Only the `7` valid cases count—never headline the raw `12/12` number. To enlarge the sample without tuning the healer, **`10` blind replacement cases (`hdec_r01`–`hdec_r10`)** were authored after seeing `5/12` failed sanity (and before seeing any healer output on the replacements):
+
+| Hard-Decoy Slice | Cases (Valid Sanity) | Healed (95% Wilson CI) | False-Heal (95% Wilson CI) | Healing ECE |
+| :--- | :--- | :--- | :--- | :--- |
+| **Original Valid Subset (`hdec_01..10`)** | 7 (7 valid) | **100.0%** (`7/7`, CI `[64.6%, 100.0%]`) | **0.0%** (`0/7`, CI `[0.0%, 35.4%]`) | 0.0400 |
+| **Replacement Batch (`hdec_r01..r10`)** | 10 (10 valid) | **100.0%** (`10/10`, CI `[72.2%, 100.0%]`) | **0.0%** (`0/10`, CI `[0.0%, 27.8%]`) | 0.0430 |
+| **Combined Valid Hard Decoys (`7 + 10`)** | 17 (17 valid) | **100.0%** (`17/17`, CI `[81.6%, 100.0%]`) | **0.0%** (`0/17`, CI `[0.0%, 18.4%]`) | 0.0418 |
 
 ### Baseline Suite Stability (5x Consecutive SauceDemo E2E Runs — Live Site)
 - **Pre-fix (synchronous `.is_visible()`):** 2/5 full suite passes (`47/50` test executions, `6.0%` flake rate; `test_complete_checkout_smoke` intermittently failed immediately after `finish_checkout()`).
@@ -115,10 +120,14 @@
   - **`9/10` easy by construction via deterministic rules:** `event:order.confirmed` rule fired `BACKEND` on all `8/8` `MISSING` (3), `LATE` (3), and `ERROR`/malformed (2) envelopes (`triage_kafka_rules_only`: `10/10`, ECE `0.1650`); `stacktrace` locator rule fired on `1/10`; only `1/10` (`kfk_ok_assert_02` weak `AssertionError`) routed to Mock LLM (`triage_kafka_rules_llm:mock`: `10/10`, LLM route `10.0%`, ECE `0.1390`).
 - **Docker Compose & Kafka Profile Status (`NOT RUNTIME-VERIFIED`):** `docker-compose.yml` wires `sentinel-api`, `prometheus`, `grafana`, plus optional `profiles: ["kafka"]` (`redpanda` + `order-event-demo`). Because neither Docker nor `promtool` is installed on this host, **Docker Compose container startup, live Prometheus scraping, Grafana rendering, and live Redpanda broker messaging remain `NOT RUNTIME-VERIFIED`** locally.
 
-### Phase 6: Risk-Based Test Selection & Causal Replay (`c037`–`c064`, `108` Tests, `64` Commits)
+### Phase 6: Risk-Based Test Selection — Simulated Change History (`is_simulated=True`) & CLI Demo
 
-- **Real Executed Offline Ground Truth ([ADR-010](docs/design-decisions/ADR-010-risk-based-test-selection.md)):** Because SauceDemo has no upstream source repo to diff, change-sets (`c001`–`c064`) modify concrete repo artifacts (page fixtures mutated via Chaos DOM Mutator, page objects, `apps/saucedemo.yaml`, `sanitizer.py`, `triage.py`) and **actually execute all `108` parameterized checks** per commit (`is_simulated=False`), with `6` independent seeded flaky tests (`0.25–0.32` flip probability) to test noise filtering.
-- **Strict Chronological Causality:** Weights fit strictly on earlier dev commits (`c001`–`c036`); later held-out commits (`c037`–`c064`, `28` commits, `125` real failures) score each commit `t` strictly from history `< t` (causal non-leakage tested in [test_risk_selection.py](tests/unit/test_risk_selection.py)). All safety nets—always-smoke, cold-start full run, periodic full run, and low-confidence full run—are deterministic; optional LLM output is restricted strictly to prose narrative.
+- **Provenance Audit (Why `is_simulated=True` — see [ADR-010](docs/design-decisions/ADR-010-risk-based-test-selection.md)):**
+  - **(a) Scripted Fault Model, Not Real Playwright Runs:** The `64` change-sets (`c001`–`c064`) and `125` held-out failures come from `generate_simulated_change_history` ([risk_replay_history.py](benchmarks/datasets/risk_replay_history.py)): 22 scripted fault/clean templates applied to in-memory DOM/config snapshots evaluated by `108` Python lambdas, plus `6` Bernoulli flaky checks and synthetic ±10% duration jitter (`is_simulated=True`).
+  - **(b) Planted Mapping Recovery vs. Distribution Shift:** Because `covered_files` and fault-template `files` were defined in the same generator, the **`97.6%` recall** on `c037`–`c064` primarily shows that causal co-failure scoring recovers a planted structure while suppressing chronic flaky tests. To test adaptation under stale mappings, we also report a **Distribution-Shift Simulated History (`seed=1337`, `+12` new tests = `120` total, renamed page files, drifted paths)** with weights frozen from original `c001`–`c036`.
+  - **(c) Why 3 Defects Escaped (`c058`) & Why `Run-All == Smoke-Only` APFD (`0.2504`):** All `3` escaped failures happened on commit `c058` (`chaos:login_class`: `test_user_submit_selector[standard_user|problem_user|performance_glitch_user]`) because 8 always-smoke tests left `24` budget slots that were filled by slightly faster login/placeholder checks. `Run-All` and `Smoke-Only` share APFD `0.2504` (`0.2930` on shifted) because `smoke_ids` sit at indices `0..7` of `all_node_ids`, making the full-length permutation `smoke_ids + remaining` identical to `all_node_ids`.
+
+#### 6A. Original Simulated Change History (`is_simulated=True`, `c037`–`c064`, `28` Held-Out Commits, `108` Tests)
 
 | Baseline (Budget = 32/108 Held-Out) | Avg Selected / 108 | Time Saved % | Recall (95% Wilson CI) | Escape Rate & Count (95% Wilson CI) | APFD |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -129,8 +138,18 @@
 | **Recently-Failed-First (+ Smoke)** | 32/108 | 70.7% | 72.8% (`[64.4%, 79.8%]`) | **27.2%** (`34/125`, `[20.2%, 35.6%]`) | 0.7726 |
 | **Sentinel Risk Agent (Causal + Flaky Filter)** | **32.0/108** | **73.1%** | **97.6%** (`[93.2%, 99.2%]`) | **2.4%** (`3/125`, `[0.8%, 6.8%]`) | **0.9612** |
 
-- **Escape-Rate & Heuristic Comparison:** At a 32-test budget (~73.1% runtime reduction), Sentinel Risk Agent reduced escapes from **`64.0%` (`80/125`)** on static path mapping and **`27.2%` (`34/125`)** on recently-failed-first down to **`2.4%` (`3/125`, 95% CI `[0.8%, 6.8%]`)**, reaching **`0.9612` APFD**—while still leaving **3 escaped defects** at 30% capacity (hence mandatory periodic and low-confidence full-suite safety nets).
-- **CLI & PR Workflow (`NOT RUN ON GITHUB`):** `sentinel select --diff <range> --budget <N or Xm/Xs>` writes a pytest node-ID list and is wired into [ci.yml](.github/workflows/ci.yml) for `pull_request` runs; [ci.yml](.github/workflows/ci.yml) has been validated statically and is **`NOT RUN ON GITHUB`**.
+#### 6B. Distribution-Shift Simulated History (`is_simulated=True`, `seed=1337`, `+12` New Tests, Renamed Paths & Mapping Drift)
+
+| Baseline (Budget = 32/120 Held-Out) | Avg Selected / 120 | Time Saved % | Recall (95% Wilson CI) | Escape Rate & Count (95% Wilson CI) | APFD |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Run All (Full Suite Upper Bound)** | 120/120 | 0.0% | 100.0% (`[97.3%, 100.0%]`) | **0.0%** (`0/138`, `[0.0%, 2.7%]`) | 0.2930 |
+| **Random Selection (20-seed mean)** | 32/120 | 73.3% | 27.0% (`[20.1%, 34.8%]`) | **73.0%** (`101/138`, `[65.2%, 79.9%]`) | 0.4982 |
+| **Smoke-Only** | 8/120 | 95.1% | 5.8% (`[3.0%, 11.0%]`) | **94.2%** (`130/138`, `[89.0%, 97.0%]`) | 0.2930 |
+| **Path Heuristic (Static Map + Smoke)** | 32/120 | 75.5% | 25.4% (`[18.8%, 33.2%]`) | **74.6%** (`103/138`, `[66.8%, 81.2%]`) | 0.5218 |
+| **Recently-Failed-First (+ Smoke)** | 32/120 | 72.9% | 66.7% (`[58.4%, 74.0%]`) | **33.3%** (`46/138`, `[26.0%, 41.6%]`) | 0.7486 |
+| **Sentinel Risk Agent (Causal + Flaky Filter)** | **32.0/120** | **78.0%** | **100.0%** (`[97.3%, 100.0%]`) | **0.0%** (`0/138`, `[0.0%, 2.7%]`) | **0.9673** |
+
+- **Real Repo CLI Functional Demo (`sentinel select` + `pytest @argfile`):** Against this repository's live git diff (`HEAD~2..HEAD`) and real collected pytest node IDs (`pytest --collect-only`), `.\.venv\Scripts\python.exe -m sentinel.cli select --diff HEAD~2..HEAD --budget 8 --run-number 2 --test-paths tests/unit --output data\selected_tests.txt` selected `8/71` tests into `data\selected_tests.txt`, and `.\.venv\Scripts\pytest.exe -o addopts="" "@data/selected_tests.txt"` executed those exact `8` node IDs (`8 passed in 1.34s`). Until the real repository suite is much larger than `71` fast unit / `31` E2E tests, this CLI run is a **functional demo, not a savings claim**. [ci.yml](.github/workflows/ci.yml) PR gating remains **`NOT RUN ON GITHUB`**.
 
 ---
 

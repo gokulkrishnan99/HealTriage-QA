@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from sentinel.agents.risk_selection import (
@@ -16,6 +18,62 @@ from sentinel.agents.risk_selection import (
     write_selected_tests_file,
 )
 from sentinel.knowledge.store import KnowledgeStore
+
+_TEST_FILE_SOURCE_MAP: dict[str, list[str]] = {
+    "test_triage": [
+        "src/sentinel/agents/triage.py",
+        "src/sentinel/agents/event_plugin.py",
+        "src/sentinel/agents/kafka_plugin.py",
+        "src/sentinel/validation/sanitizer.py",
+        "prompts/triage_v1.md",
+    ],
+    "test_healing": [
+        "src/sentinel/agents/healing.py",
+        "src/sentinel/validation/gate.py",
+        "src/sentinel/engine/chaos_mutator.py",
+        "prompts/heal_v1.md",
+    ],
+    "test_validation_gate": [
+        "src/sentinel/validation/gate.py",
+        "src/sentinel/agents/healing.py",
+    ],
+    "test_risk_selection": [
+        "src/sentinel/agents/risk_selection.py",
+        "src/sentinel/cli.py",
+        "benchmarks/datasets/risk_replay_history.py",
+        "benchmarks/baselines/risk_baselines.py",
+    ],
+    "test_observability": [
+        "src/sentinel/observability/metrics.py",
+        "src/sentinel/observability/tracing.py",
+        "src/sentinel/api/app.py",
+        "dashboards/sentinel-overview.json",
+    ],
+    "test_benchmarks": [
+        "benchmarks/run.py",
+        "benchmarks/report.py",
+        "benchmarks/metrics.py",
+        "benchmarks/datasets/healing_hard_decoy_cases.py",
+    ],
+    "test_login": [
+        "src/sentinel/engine/pages/login_page.py",
+        "src/sentinel/engine/pages/base.py",
+        "apps/saucedemo.yaml",
+    ],
+    "test_inventory": [
+        "src/sentinel/engine/pages/inventory_page.py",
+        "src/sentinel/engine/pages/base.py",
+        "apps/saucedemo.yaml",
+    ],
+    "test_checkout": [
+        "src/sentinel/engine/pages/cart_page.py",
+        "src/sentinel/engine/pages/checkout_page.py",
+        "src/sentinel/engine/pages/base.py",
+    ],
+    "test_chaos_mutator": [
+        "src/sentinel/engine/chaos_mutator.py",
+    ],
+}
 
 
 def parse_budget_spec(raw: str) -> tuple[int | None, float | None]:
@@ -117,6 +175,133 @@ def default_repo_test_universe() -> list[RiskTestMetadata]:
     ]
 
 
+def _infer_covered_files(node_id: str) -> list[str]:
+    file_part = node_id.split("::", 1)[0].replace("\\", "/")
+    for key, files in _TEST_FILE_SOURCE_MAP.items():
+        if key in file_part:
+            return list(files)
+    return [file_part]
+
+
+def _parse_pytest_collect_tree(output: str) -> list[str]:
+    """Parse ``pytest --collect-only -o addopts=`` tree output into pytest node IDs."""
+    node_ids: list[str] = []
+    stack: list[tuple[int, str, str]] = []  # (indent, kind, name)
+    for raw in output.splitlines():
+        stripped = raw.lstrip(" ")
+        if not stripped.startswith("<") or not stripped.endswith(">"):
+            continue
+        indent = len(raw) - len(stripped)
+        inner = stripped[1:-1]
+        parts = inner.split(" ", 1)
+        if len(parts) != 2:
+            continue
+        kind, name = parts[0], parts[1]
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        if kind in {"Dir", "Package", "Module", "Class"}:
+            stack.append((indent, kind, name))
+        elif kind == "Function":
+            dir_parts: list[str] = []
+            cls_parts: list[str] = []
+            for idx_s, (_, skind, sname) in enumerate(stack):
+                if idx_s == 0 and skind == "Dir":
+                    # Top-level workspace root folder name
+                    continue
+                if skind in {"Dir", "Package", "Module"}:
+                    dir_parts.append(sname)
+                elif skind == "Class":
+                    cls_parts.append(sname)
+            if dir_parts:
+                mod_path = "/".join(dir_parts)
+                suffix = "::".join([*cls_parts, name])
+                node_ids.append(f"{mod_path}::{suffix}")
+    return node_ids
+
+
+def discover_repo_test_universe(
+    test_paths: Sequence[str] = ("tests/unit",),
+) -> list[RiskTestMetadata]:
+    """Discover real pytest node IDs via ``pytest --collect-only``."""
+    env = dict(os.environ)
+    env.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+    try:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "--collect-only",
+                "-o",
+                "addopts=",
+                "--no-header",
+                "--no-summary",
+                *test_paths,
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        node_ids = _parse_pytest_collect_tree(proc.stdout)
+    except Exception:
+        return default_repo_test_universe()
+
+    nodes: list[RiskTestMetadata] = []
+    for node_id in node_ids:
+        is_smoke = "smoke" in node_id.lower() or "config" in node_id.lower()
+        nodes.append(
+            RiskTestMetadata(
+                node_id=node_id,
+                is_smoke=is_smoke,
+                covered_files=_infer_covered_files(node_id),
+                base_duration_s=1.0 if "/unit/" in node_id else 5.0,
+            )
+        )
+    return nodes if nodes else default_repo_test_universe()
+
+
+def _load_git_commit_history(max_commits: int = 15) -> list[TestHistoryRecord]:
+    """Build causal git commit history from ``git log --name-only``."""
+    try:
+        proc = subprocess.run(
+            ["git", "log", f"-n{max_commits}", "--name-only", "--pretty=format:COMMIT:%H"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except Exception:
+        return []
+
+    raw_commits: list[tuple[str, list[str]]] = []
+    cur_sha = ""
+    cur_files: list[str] = []
+    for raw_line in proc.stdout.splitlines():
+        line = raw_line.strip()
+        if line.startswith("COMMIT:"):
+            if cur_sha:
+                raw_commits.append((cur_sha, cur_files))
+            cur_sha = line.removeprefix("COMMIT:")[:12]
+            cur_files = []
+        elif line:
+            cur_files.append(line.replace("\\", "/"))
+    if cur_sha:
+        raw_commits.append((cur_sha, cur_files))
+
+    # Chronological order (oldest -> newest)
+    raw_commits.reverse()
+    return [
+        TestHistoryRecord(
+            commit_index=idx,
+            commit_id=sha,
+            changed_files=files,
+            failed_tests=[],
+            flaky_tests=[],
+        )
+        for idx, (sha, files) in enumerate(raw_commits)
+    ]
+
+
 def _resolve_git_diff_files(diff_range: str) -> list[str]:
     try:
         proc = subprocess.run(
@@ -125,7 +310,9 @@ def _resolve_git_diff_files(diff_range: str) -> list[str]:
             capture_output=True,
             text=True,
         )
-        return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+        return [
+            line.strip().replace("\\", "/") for line in proc.stdout.splitlines() if line.strip()
+        ]
     except Exception:
         return []
 
@@ -137,6 +324,7 @@ def _run_select(args: argparse.Namespace) -> int:
         else _resolve_git_diff_files(args.diff)
     )
     budget_tests, budget_seconds = parse_budget_spec(args.budget)
+    test_paths = [p.strip() for p in args.test_paths.split(",") if p.strip()]
 
     universe = (
         [
@@ -144,7 +332,7 @@ def _run_select(args: argparse.Namespace) -> int:
             for item in json.loads(Path(args.universe_json).read_text(encoding="utf-8"))
         ]
         if args.universe_json
-        else default_repo_test_universe()
+        else discover_repo_test_universe(test_paths=test_paths)
     )
     history = (
         [
@@ -152,7 +340,7 @@ def _run_select(args: argparse.Namespace) -> int:
             for item in json.loads(Path(args.history_json).read_text(encoding="utf-8"))
         ]
         if args.history_json
-        else []
+        else _load_git_commit_history()
     )
     store = (
         KnowledgeStore(
@@ -167,6 +355,7 @@ def _run_select(args: argparse.Namespace) -> int:
         universe=universe,
         history=history,
         knowledge_store=store,
+        min_confidence=0.05 if not args.history_json else 0.15,
     )
     result = agent.select(
         RiskSelectionRequest(
@@ -206,6 +395,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Destination file receiving selected pytest node IDs",
     )
     sel.add_argument("--changed-files", default="", help="Comma-separated changed paths override")
+    sel.add_argument(
+        "--test-paths",
+        default="tests/unit",
+        help="Comma-separated pytest paths for live node-ID discovery",
+    )
     sel.add_argument(
         "--run-number", type=int, default=1, help="CI run number for periodic full run"
     )

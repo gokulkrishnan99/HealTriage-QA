@@ -238,21 +238,27 @@ def render_healing_slices_markdown(summary: BaselineSummary) -> str:
 def render_risk_comparison_table(
     risk_results: Mapping[str, BaselineSummary],
     extra_stats: Mapping[str, Mapping[str, object]],
+    *,
+    prefix: str = "risk",
+    title: str = (
+        "### Phase 6 Simulated Change History (`is_simulated=True`, c037-c064, 28 Held-Out Commits)"
+    ),
 ) -> str:
     """Render Phase 6 Risk-Based Test Selection 6-baseline held-out table."""
     order = (
-        ("risk_run_all:none", "Run All (Full Suite Upper Bound)"),
-        ("risk_random:none", "Random Selection (20-seed mean)"),
-        ("risk_smoke_only:none", "Smoke-Only"),
-        ("risk_path_heuristic:none", "Path Heuristic (Static Map + Smoke)"),
-        ("risk_recently_failed:none", "Recently-Failed-First (+ Smoke)"),
-        ("risk_agent:deterministic", "Sentinel Risk Agent (Causal + Flaky Filter)"),
+        (f"{prefix}_run_all:none", "Run All (Full Suite Upper Bound)"),
+        (f"{prefix}_random:none", "Random Selection (20-seed mean)"),
+        (f"{prefix}_smoke_only:none", "Smoke-Only"),
+        (f"{prefix}_path_heuristic:none", "Path Heuristic (Static Map + Smoke)"),
+        (f"{prefix}_recently_failed:none", "Recently-Failed-First (+ Smoke)"),
+        (f"{prefix}_agent:deterministic", "Sentinel Risk Agent (Causal + Flaky Filter)"),
     )
+    sample_extra = next((extra_stats[k] for k, _ in order if k in extra_stats), {})
+    tot_tests = int(sample_extra.get("total_tests", 108))  # type: ignore[call-overload]
     lines = [
-        "### Phase 6 Risk-Based Test Selection Replay "
-        "(c037-c064, 28 Held-Out Commits, 108 Tests)",
+        title,
         "",
-        "| Baseline | Avg Selected / 108 | Time Saved % | Recall (95% CI) | "
+        f"| Baseline | Avg Selected / {tot_tests} | Time Saved % | Recall (95% CI) | "
         "Escape Rate & Count (95% CI) | APFD |",
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
@@ -271,7 +277,7 @@ def render_risk_comparison_table(
         tot_f = s.risk_total_failing or 0
         apfd_str = f"{s.risk_apfd:.4f}" if s.risk_apfd is not None else "n/a"
         lines.append(
-            f"| **{label}** | {avg_sel}/108 | {(s.risk_time_saved_pct or 0.0):.1f}% | "
+            f"| **{label}** | {avg_sel}/{tot_tests} | {(s.risk_time_saved_pct or 0.0):.1f}% | "
             f"{rec_pct:.1f}% ([{rec_ci_raw[0] * 100:.1f}%, {rec_ci_raw[1] * 100:.1f}%]) | "
             f"**{esc_pct:.1f}%** ({esc_cnt}/{tot_f}, "
             f"[{esc_ci_raw[0] * 100:.1f}%, {esc_ci_raw[1] * 100:.1f}%]) | {apfd_str} |"

@@ -1,16 +1,17 @@
-"""Phase 6 Risk-Based Test Selection replay benchmark across 6 baselines on held-out commits."""
+"""Phase 6 Risk-Based Test Selection simulated replay & distribution-shift benchmarks."""
 
 from __future__ import annotations
 
 import random
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from benchmarks.datasets.risk_replay_history import (
     ChangeSetRecord,
     TestCaseSpec,
-    generate_real_executed_change_history,
+    generate_shifted_simulated_change_history,
+    generate_simulated_change_history,
 )
 from benchmarks.metrics import wilson_ci
 from benchmarks.schemas import BaselineSummary
@@ -18,6 +19,7 @@ from sentinel.agents.risk_selection import (
     RiskSelectionAgent,
     RiskSelectionRequest,
     RiskTestMetadata,
+    RiskWeights,
     TestHistoryRecord,
     fit_risk_weights,
 )
@@ -65,11 +67,12 @@ def _evaluate_ordering_baseline(
     *,
     baseline_name: str,
     provider: str,
+    execution_mode: str,
     specs: Sequence[TestCaseSpec],
     heldout_commits: Sequence[ChangeSetRecord],
     budget_tests: int,
-    rank_fn_factory,
-) -> BaselineSummary:
+    rank_fn_factory: Callable[[ChangeSetRecord, int], tuple[list[str], list[str]]],
+) -> tuple[BaselineSummary, list[tuple[str, str, str]]]:
     """Evaluate a baseline selector over held-out commits using identical metrics."""
     full_suite_dur = sum(sum(c.test_durations_s.values()) for c in heldout_commits)
     selected_dur = 0.0
@@ -77,6 +80,7 @@ def _evaluate_ordering_baseline(
     total_failing = 0
     total_caught = 0
     apfds: list[float] = []
+    escaped_details: list[tuple[str, str, str]] = []
 
     for c in heldout_commits:
         selected, ranked_order = rank_fn_factory(c, budget_tests)
@@ -87,7 +91,10 @@ def _evaluate_ordering_baseline(
         real_fails = set(c.failing_tests)
         if real_fails:
             total_failing += len(real_fails)
-            total_caught += len(real_fails & selected_set)
+            caught = real_fails & selected_set
+            total_caught += len(caught)
+            for missed_nid in sorted(real_fails - selected_set):
+                escaped_details.append((c.commit_id, missed_nid, c.fault_kind))
             apfd = compute_apfd(ranked_order, list(real_fails))
             if apfd is not None:
                 apfds.append(apfd)
@@ -103,13 +110,13 @@ def _evaluate_ordering_baseline(
     mean_apfd = round(sum(apfds) / max(1, len(apfds)), 4) if apfds else None
     esc_lo, esc_hi = wilson_ci(total_escaped, total_failing)
 
-    return BaselineSummary(
+    summary = BaselineSummary(
         run_id=f"{baseline_name}-{uuid.uuid4().hex[:8]}",
         baseline_name=baseline_name,
         provider=provider,
         total_cases=len(heldout_commits),
         valid_sanity_cases=len(heldout_commits),
-        execution_mode="real_offline_replay",
+        execution_mode=execution_mode,
         avg_latency_ms=0.0,
         avg_cost_usd=0.0,
         risk_time_saved_pct=time_saved_pct,
@@ -120,42 +127,44 @@ def _evaluate_ordering_baseline(
         risk_escape_count=total_escaped,
         risk_total_failing=total_failing,
     )
+    return summary, escaped_details
 
 
-def run_all_phase6_risk_baselines(
-    repo_root: Path,
+def _run_suite_baselines(
     *,
-    dev_cutoff: int = 36,
-    budget_tests: int = 32,
+    specs: Sequence[TestCaseSpec],
+    all_commits: Sequence[ChangeSetRecord],
+    weights: RiskWeights,
+    dev_cutoff: int,
+    budget_tests: int,
+    prefix: str,
+    execution_mode: str,
 ) -> tuple[
-    dict[str, BaselineSummary], dict[str, dict[str, float | int | tuple[float, float] | str]]
+    dict[str, BaselineSummary],
+    dict[str, dict[str, object]],
 ]:
-    """Run all 6 held-out risk selection baselines on real executed history."""
-    specs, all_commits = generate_real_executed_change_history(repo_root, seed=42)
-    dev_commits = [c for c in all_commits if c.index < dev_cutoff]
+    """Run all 6 selection baselines on ``all_commits[dev_cutoff:]``."""
     held_commits = [c for c in all_commits if c.index >= dev_cutoff]
     meta_list = _to_metadata(specs)
     history_records = _to_history_records(all_commits)
-    dev_history = _to_history_records(dev_commits)
-
-    weights = fit_risk_weights(dev_history, meta_list)
     all_node_ids = [s.node_id for s in specs]
     smoke_ids = [s.node_id for s in specs if s.is_smoke]
 
     results: dict[str, BaselineSummary] = {}
-    extra_stats: dict[str, dict[str, float | int | tuple[float, float] | str]] = {}
+    extra_stats: dict[str, dict[str, object]] = {}
+    escaped_by_key: dict[str, list[tuple[str, str, str]]] = {}
 
-    # 1. Run-All baseline
-    results["risk_run_all:none"] = _evaluate_ordering_baseline(
-        baseline_name="risk_run_all",
+    k_all = f"{prefix}_run_all:none"
+    results[k_all], escaped_by_key[k_all] = _evaluate_ordering_baseline(
+        baseline_name=f"{prefix}_run_all",
         provider="none",
+        execution_mode=execution_mode,
         specs=specs,
         heldout_commits=held_commits,
         budget_tests=len(specs),
         rank_fn_factory=lambda _c, _b: (all_node_ids, all_node_ids),
     )
 
-    # 2. Random selection (averaged across 20 seeds at exact budget)
     rand_recalls: list[float] = []
     rand_escapes: list[float] = []
     rand_apfds: list[float] = []
@@ -172,9 +181,10 @@ def run_all_phase6_risk_baselines(
             r.shuffle(order)
             return order[:b], order
 
-        summ = _evaluate_ordering_baseline(
-            baseline_name="risk_random_20seeds",
+        summ, _ = _evaluate_ordering_baseline(
+            baseline_name=f"{prefix}_random_20seeds",
             provider="none",
+            execution_mode=execution_mode,
             specs=specs,
             heldout_commits=held_commits,
             budget_tests=budget_tests,
@@ -189,13 +199,14 @@ def run_all_phase6_risk_baselines(
 
     avg_rand_esc = round(sum(rand_escapes) / 20.0, 4)
     avg_rand_esc_cnt = round(sum(rand_escaped_cnts) / 20.0)
-    results["risk_random:none"] = BaselineSummary(
-        run_id=f"risk_random-{uuid.uuid4().hex[:8]}",
-        baseline_name="risk_random",
+    k_rand = f"{prefix}_random:none"
+    results[k_rand] = BaselineSummary(
+        run_id=f"{prefix}_random-{uuid.uuid4().hex[:8]}",
+        baseline_name=f"{prefix}_random",
         provider="none",
         total_cases=len(held_commits),
         valid_sanity_cases=len(held_commits),
-        execution_mode="real_offline_replay",
+        execution_mode=execution_mode,
         avg_latency_ms=0.0,
         avg_cost_usd=0.0,
         risk_time_saved_pct=round(sum(rand_saved) / 20.0, 2),
@@ -206,11 +217,13 @@ def run_all_phase6_risk_baselines(
         risk_escape_count=avg_rand_esc_cnt,
         risk_total_failing=rand_tot_fail,
     )
+    escaped_by_key[k_rand] = []
 
-    # 3. Smoke-Only baseline
-    results["risk_smoke_only:none"] = _evaluate_ordering_baseline(
-        baseline_name="risk_smoke_only",
+    k_smoke = f"{prefix}_smoke_only:none"
+    results[k_smoke], escaped_by_key[k_smoke] = _evaluate_ordering_baseline(
+        baseline_name=f"{prefix}_smoke_only",
         provider="none",
+        execution_mode=execution_mode,
         specs=specs,
         heldout_commits=held_commits,
         budget_tests=len(smoke_ids),
@@ -220,7 +233,6 @@ def run_all_phase6_risk_baselines(
         ),
     )
 
-    # 4. Path-Heuristic (static file-to-test mapping + smoke, capped at budget)
     def _path_fn(c: ChangeSetRecord, b: int) -> tuple[list[str], list[str]]:
         changed = set(c.changed_files)
         scored = sorted(
@@ -234,16 +246,17 @@ def run_all_phase6_risk_baselines(
         order = [sp.node_id for sp in scored]
         return order[:b], order
 
-    results["risk_path_heuristic:none"] = _evaluate_ordering_baseline(
-        baseline_name="risk_path_heuristic",
+    k_path = f"{prefix}_path_heuristic:none"
+    results[k_path], escaped_by_key[k_path] = _evaluate_ordering_baseline(
+        baseline_name=f"{prefix}_path_heuristic",
         provider="none",
+        execution_mode=execution_mode,
         specs=specs,
         heldout_commits=held_commits,
         budget_tests=budget_tests,
         rank_fn_factory=_path_fn,
     )
 
-    # 5. Recently-Failed-First (causal failure count + smoke, NO diff or flaky filtering)
     def _recent_fn(c: ChangeSetRecord, b: int) -> tuple[list[str], list[str]]:
         prior = [h for h in all_commits if h.index < c.index]
         counts: dict[str, int] = {}
@@ -257,16 +270,17 @@ def run_all_phase6_risk_baselines(
         order = [sp.node_id for sp in scored]
         return order[:b], order
 
-    results["risk_recently_failed:none"] = _evaluate_ordering_baseline(
-        baseline_name="risk_recently_failed",
+    k_rec = f"{prefix}_recently_failed:none"
+    results[k_rec], escaped_by_key[k_rec] = _evaluate_ordering_baseline(
+        baseline_name=f"{prefix}_recently_failed",
         provider="none",
+        execution_mode=execution_mode,
         specs=specs,
         heldout_commits=held_commits,
         budget_tests=budget_tests,
         rank_fn_factory=_recent_fn,
     )
 
-    # 6. Sentinel RiskSelectionAgent (causal history, fitted dev weights, flaky suppression)
     agent = RiskSelectionAgent(
         universe=meta_list,
         history=history_records,
@@ -289,9 +303,11 @@ def run_all_phase6_risk_baselines(
         agent_sel_sizes.append(res.selected_count)
         return res.selected_node_ids, [t.node_id for t in res.ranked_tests]
 
-    results["risk_agent:deterministic"] = _evaluate_ordering_baseline(
-        baseline_name="risk_agent",
+    k_agent = f"{prefix}_agent:deterministic"
+    results[k_agent], escaped_by_key[k_agent] = _evaluate_ordering_baseline(
+        baseline_name=f"{prefix}_agent",
         provider="deterministic",
+        execution_mode=execution_mode,
         specs=specs,
         heldout_commits=held_commits,
         budget_tests=budget_tests,
@@ -299,12 +315,12 @@ def run_all_phase6_risk_baselines(
     )
 
     avg_sizes = {
-        "risk_run_all:none": len(specs),
-        "risk_random:none": budget_tests,
-        "risk_smoke_only:none": len(smoke_ids),
-        "risk_path_heuristic:none": budget_tests,
-        "risk_recently_failed:none": budget_tests,
-        "risk_agent:deterministic": round(sum(agent_sel_sizes) / max(1, len(agent_sel_sizes)), 1),
+        k_all: len(specs),
+        k_rand: budget_tests,
+        k_smoke: len(smoke_ids),
+        k_path: budget_tests,
+        k_rec: budget_tests,
+        k_agent: round(sum(agent_sel_sizes) / max(1, len(agent_sel_sizes)), 1),
     }
     for k, summ in results.items():
         rec = summ.risk_recall or 0.0
@@ -314,10 +330,56 @@ def run_all_phase6_risk_baselines(
         rec_cnt = tot_f - esc_cnt
         extra_stats[k] = {
             "avg_selected": avg_sizes[k],
+            "total_tests": len(specs),
             "recall_ci": wilson_ci(rec_cnt, tot_f),
             "escape_ci": wilson_ci(esc_cnt, tot_f),
             "recall_pct": round(rec * 100.0, 1),
             "escape_pct": round(esc * 100.0, 1),
+            "escaped_details": escaped_by_key[k],
         }
 
     return results, extra_stats
+
+
+def run_all_phase6_risk_baselines(
+    repo_root: Path,
+    *,
+    dev_cutoff: int = 36,
+    budget_tests: int = 32,
+) -> tuple[dict[str, BaselineSummary], dict[str, dict[str, object]]]:
+    """Run all 6 held-out risk selection baselines on the simulated change history."""
+    specs, all_commits = generate_simulated_change_history(repo_root, seed=42)
+    dev_commits = [c for c in all_commits if c.index < dev_cutoff]
+    weights = fit_risk_weights(_to_history_records(dev_commits), _to_metadata(specs))
+    return _run_suite_baselines(
+        specs=specs,
+        all_commits=all_commits,
+        weights=weights,
+        dev_cutoff=dev_cutoff,
+        budget_tests=budget_tests,
+        prefix="risk",
+        execution_mode="simulated_change_history",
+    )
+
+
+def run_shifted_phase6_risk_baselines(
+    repo_root: Path,
+    *,
+    dev_cutoff: int = 36,
+    budget_tests: int = 32,
+) -> tuple[dict[str, BaselineSummary], dict[str, dict[str, object]]]:
+    """Evaluate distribution-shift slice (seed 1337, +12 tests, drift) with zero re-tuning."""
+    base_specs, base_commits = generate_simulated_change_history(repo_root, seed=42)
+    dev_commits = [c for c in base_commits if c.index < dev_cutoff]
+    # Fit weights strictly on original dev split (zero re-tuning on distribution shift)
+    weights = fit_risk_weights(_to_history_records(dev_commits), _to_metadata(base_specs))
+    shifted_specs, shifted_commits = generate_shifted_simulated_change_history(repo_root, seed=1337)
+    return _run_suite_baselines(
+        specs=shifted_specs,
+        all_commits=shifted_commits,
+        weights=weights,
+        dev_cutoff=dev_cutoff,
+        budget_tests=budget_tests,
+        prefix="risk_shift",
+        execution_mode="simulated_distribution_shift",
+    )

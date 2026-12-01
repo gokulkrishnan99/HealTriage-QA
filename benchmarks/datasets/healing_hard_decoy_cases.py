@@ -1,8 +1,12 @@
-"""12 NEW hard-decoy healing cases (blind-authored, separate from the 120-case suite).
+"""Blind-authored hard-decoy healing cases (separate from the 120-case suite).
 
-Covers genuine near-identical UI traps: same container injection, identical
-visible text + role, duplicated Add-to-cart buttons inside the same card/list,
-and cloned inputs/buttons with swapped semantic attributes.
+Includes:
+- ``get_original_valid_hard_decoy_cases()``: the 7 valid cases from the initial 12-case batch
+  (excluding the 5 invalid cases ``hdec_05, 07, 09, 11, 12`` whose decoys stole the original
+  selector so the original locator never broke).
+- ``get_replacement_hard_decoy_cases()``: 10 blind-authored replacement hard-decoy cases where
+  decoys never match ``original_locator`` so all 10 pass mutation sanity.
+- ``get_hard_decoy_healing_cases()``: combined 17 valid hard-decoy cases (``7 + 10``).
 """
 
 from __future__ import annotations
@@ -11,8 +15,14 @@ from benchmarks.schemas import HealingBenchmarkCase
 from sentinel.models import MutationType
 
 
-def get_hard_decoy_healing_cases() -> list[HealingBenchmarkCase]:
-    """Return 12 hard-decoy healing cases (never used during agent development/tuning)."""
+def get_original_valid_hard_decoy_cases() -> list[HealingBenchmarkCase]:
+    """Return only the 7 valid cases from the initial 12-case hard-decoy batch."""
+    excluded = {"hdec_05", "hdec_07", "hdec_09", "hdec_11", "hdec_12"}
+    return [c for c in _get_initial_12_hard_decoy_cases() if c.case_id not in excluded]
+
+
+def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
+    """Initial 12-case batch (kept for auditability; 5 failed mutation sanity)."""
     return [
         # 1. Identical role + text inside the EXACT same .cart_footer container
         HealingBenchmarkCase(
@@ -263,3 +273,222 @@ def get_hard_decoy_healing_cases() -> list[HealingBenchmarkCase]:
             description="Cloned input with stolen name='postalCode' inside checkout form",
         ),
     ]
+
+
+def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
+    """10 blind-authored replacement hard-decoy cases guaranteed to break original_locator."""
+    return [
+        HealingBenchmarkCase(
+            case_id="hdec_r01",
+            split="held_out",
+            page_name="login",
+            page_fixture="login.html",
+            mutation_type=MutationType.ID_RENAME,
+            target_selector="#user-name",
+            original_locator="#user-name",
+            seed=9601,
+            intended_action="fill",
+            action_value="standard_user",
+            expected_action_state="fill_username",
+            is_decoy=True,
+            decoy_container_selector="#login-form",
+            decoy_html=(
+                '<input class="input_error form_input" placeholder="Username" type="text" '
+                'data-test="username-clone" id="user-name-clone" name="user-name-clone" '
+                'data-sentinel-action="decoy_wrong" />'
+            ),
+            description="Same-form cloned Username input without stealing original #user-name",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r02",
+            split="held_out",
+            page_name="login",
+            page_fixture="login.html",
+            mutation_type=MutationType.ATTRIBUTE_REMOVAL,
+            target_selector="#password",
+            original_locator='[data-test="password"]',
+            target_attribute="data-test",
+            seed=9602,
+            intended_action="fill",
+            action_value="secret_sauce",
+            expected_action_state="fill_password",
+            is_decoy=True,
+            decoy_container_selector="#login-form",
+            decoy_html=(
+                '<input class="input_error form_input" placeholder="Password" type="password" '
+                'data-test="password-clone" id="password-clone" name="password-clone" '
+                'data-sentinel-action="decoy_wrong" />'
+            ),
+            description="Same-form cloned Password input with sibling data-test",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r03",
+            split="held_out",
+            page_name="login",
+            page_fixture="login.html",
+            mutation_type=MutationType.TEXT_CHANGE,
+            target_selector="#login-help-btn",
+            original_locator="button:has-text('Help')",
+            replacement_text="Support",
+            seed=9603,
+            intended_action="click",
+            expected_action_state="click_login_help",
+            is_decoy=True,
+            decoy_container_selector="#login-form",
+            decoy_html=(
+                '<button type="button" class="btn_secondary help_btn" '
+                'data-test="login-help-clone" id="login-help-clone" '
+                'data-sentinel-action="decoy_wrong">Support</button>'
+            ),
+            description="Same-form clone matching the NEW button text ('Support')",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r04",
+            split="held_out",
+            page_name="inventory",
+            page_fixture="inventory.html",
+            mutation_type=MutationType.ID_RENAME,
+            target_selector="#add-to-cart-sauce-labs-bike-light",
+            original_locator="#add-to-cart-sauce-labs-bike-light",
+            seed=9604,
+            intended_action="click",
+            expected_action_state="click_add_bikelight",
+            is_decoy=True,
+            decoy_container_selector=".inventory_list",
+            decoy_html=(
+                '<button type="button" class="btn btn_primary btn_small btn_inventory" '
+                'data-test="add-bikelight-clone" id="add-bikelight-clone" '
+                'data-sentinel-action="decoy_wrong">Add Bike Light</button>'
+            ),
+            description="Inventory list duplicate Add Bike Light button with identical text",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r05",
+            split="held_out",
+            page_name="inventory",
+            page_fixture="inventory.html",
+            mutation_type=MutationType.ATTRIBUTE_REMOVAL,
+            target_selector="#add-to-cart-sauce-labs-bolt-t-shirt",
+            original_locator='[data-test="add-to-cart-sauce-labs-bolt-t-shirt"]',
+            target_attribute="data-test",
+            seed=9605,
+            intended_action="click",
+            expected_action_state="click_add_tshirt",
+            is_decoy=True,
+            decoy_container_selector=".inventory_list",
+            decoy_html=(
+                '<button type="button" class="btn btn_primary btn_small btn_inventory" '
+                'data-test="tshirt-clone" id="tshirt-clone-r05" '
+                'data-sentinel-action="decoy_wrong">Add T-Shirt</button>'
+            ),
+            description="Inventory list duplicate Add T-Shirt button on attribute removal",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r06",
+            split="held_out",
+            page_name="inventory",
+            page_fixture="inventory.html",
+            mutation_type=MutationType.CLASS_CHANGE,
+            target_selector="#sort-select",
+            original_locator="select.product_sort_container",
+            seed=9606,
+            intended_action="select_option",
+            action_value="za",
+            expected_action_state="select_sort",
+            is_decoy=True,
+            decoy_container_selector=".header_secondary_container",
+            decoy_html=(
+                '<select class="sort_dropdown_alt" id="sort-select-clone" '
+                'data-test="sort-clone" data-sentinel-action="decoy_wrong">'
+                '<option value="az">Name (A to Z)</option>'
+                '<option value="za">Name (Z to A)</option></select>'
+            ),
+            description="Duplicate sort select in .header_secondary_container on class change",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r07",
+            split="held_out",
+            page_name="inventory",
+            page_fixture="inventory.html",
+            mutation_type=MutationType.ELEMENT_MOVED,
+            target_selector="#react-burger-menu-btn",
+            original_locator=".primary_header > #react-burger-menu-btn",
+            seed=9607,
+            intended_action="click",
+            expected_action_state="click_menu",
+            is_decoy=True,
+            decoy_container_selector=".primary_header",
+            decoy_html=(
+                '<button type="button" id="menu-btn-clone" data-test="menu-clone" '
+                'data-sentinel-action="decoy_wrong">Open Menu</button>'
+            ),
+            description="Moved burger menu button vs identical Open Menu clone in header",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r08",
+            split="held_out",
+            page_name="cart",
+            page_fixture="cart.html",
+            mutation_type=MutationType.WRAPPER_ADDED,
+            target_selector="#remove-sauce-labs-backpack",
+            original_locator=".item_pricebar > #remove-sauce-labs-backpack",
+            seed=9608,
+            intended_action="click",
+            expected_action_state="click_remove_backpack",
+            is_decoy=True,
+            decoy_container_selector=".cart_list",
+            decoy_html=(
+                '<button type="button" class="btn btn_secondary btn_small cart_button" '
+                'data-test="remove-clone-r08" id="remove-clone-r08" '
+                'data-sentinel-action="decoy_wrong">Remove</button>'
+            ),
+            description="Wrapped Remove button vs identical Remove clone in .cart_list",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r09",
+            split="held_out",
+            page_name="checkout_step_one",
+            page_fixture="checkout_step_one.html",
+            mutation_type=MutationType.ID_RENAME,
+            target_selector="#last-name",
+            original_locator="#last-name",
+            seed=9609,
+            intended_action="fill",
+            action_value="Krishnan",
+            expected_action_state="fill_last_name",
+            is_decoy=True,
+            decoy_container_selector=".checkout_info",
+            decoy_html=(
+                '<input class="input_error form_input" placeholder="Last Name" type="text" '
+                'data-test="lastName-clone" id="last-name-clone" name="lastName-clone" '
+                'data-sentinel-action="decoy_wrong" />'
+            ),
+            description="Cloned Last Name input in .checkout_info on ID rename",
+        ),
+        HealingBenchmarkCase(
+            case_id="hdec_r10",
+            split="held_out",
+            page_name="checkout_step_one",
+            page_fixture="checkout_step_one.html",
+            mutation_type=MutationType.ATTRIBUTE_REMOVAL,
+            target_selector="#continue",
+            original_locator='[data-test="continue"]',
+            target_attribute="data-test",
+            seed=9610,
+            intended_action="click",
+            expected_action_state="click_continue",
+            is_decoy=True,
+            decoy_container_selector=".checkout_buttons",
+            decoy_html=(
+                '<input type="submit" class="submit-button btn btn_primary cart_button btn_action" '
+                'data-test="continue-clone" id="continue-clone-r10" value="Continue" '
+                'data-sentinel-action="decoy_wrong" />'
+            ),
+            description="Cloned Continue submit button inside .checkout_buttons",
+        ),
+    ]
+
+
+def get_hard_decoy_healing_cases() -> list[HealingBenchmarkCase]:
+    """Return combined 17 valid hard-decoy cases (7 original valid + 10 replacements)."""
+    return [*get_original_valid_hard_decoy_cases(), *get_replacement_hard_decoy_cases()]

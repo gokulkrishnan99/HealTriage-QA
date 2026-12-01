@@ -6,8 +6,15 @@ import json
 from pathlib import Path
 
 import yaml
-from benchmarks.baselines.risk_baselines import compute_apfd, run_all_phase6_risk_baselines
-from benchmarks.datasets.risk_replay_history import generate_real_executed_change_history
+from benchmarks.baselines.risk_baselines import (
+    compute_apfd,
+    run_all_phase6_risk_baselines,
+    run_shifted_phase6_risk_baselines,
+)
+from benchmarks.datasets.risk_replay_history import (
+    generate_shifted_simulated_change_history,
+    generate_simulated_change_history,
+)
 
 from sentinel.agents.risk_selection import (
     RiskSelectionAgent,
@@ -17,8 +24,8 @@ from sentinel.agents.risk_selection import (
     compute_flip_rate,
     fit_risk_weights,
 )
+from sentinel.cli import discover_repo_test_universe, parse_budget_spec
 from sentinel.cli import main as cli_main
-from sentinel.cli import parse_budget_spec
 from sentinel.knowledge.store import KnowledgeStore
 from sentinel.llm import MockLLMAdapter
 from sentinel.models import LLMProvider
@@ -208,6 +215,8 @@ def test_cli_select_and_static_pr_workflow(tmp_path: Path) -> None:
         json.dumps([u.model_dump(mode="json") for u in _sample_universe()]),
         encoding="utf-8",
     )
+    empty_hist = tmp_path / "empty_hist.json"
+    empty_hist.write_text("[]", encoding="utf-8")
     out_file = tmp_path / "selected.txt"
     rc = cli_main(
         [
@@ -220,6 +229,8 @@ def test_cli_select_and_static_pr_workflow(tmp_path: Path) -> None:
             "src/cart.py",
             "--universe-json",
             str(universe_file),
+            "--history-json",
+            str(empty_hist),
             "--output",
             str(out_file),
         ]
@@ -228,20 +239,46 @@ def test_cli_select_and_static_pr_workflow(tmp_path: Path) -> None:
     lines = [ln for ln in out_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert len(lines) == 4  # Cold start with empty history safely emits full universe
 
+    # With real repo git history, budget=2 selects smoke + matched regression test
+    out_git = tmp_path / "selected_git.txt"
+    rc_git = cli_main(
+        [
+            "select",
+            "--diff",
+            "HEAD~1..HEAD",
+            "--budget",
+            "2",
+            "--run-number",
+            "2",
+            "--changed-files",
+            "src/cart.py",
+            "--universe-json",
+            str(universe_file),
+            "--output",
+            str(out_git),
+        ]
+    )
+    assert rc_git == 0
+    git_lines = [ln for ln in out_git.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(git_lines) == 2
+
     ci_cfg = yaml.safe_load(
         (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     steps = ci_cfg["jobs"]["e2e"]["steps"]
     assert any("sentinel select" in str(st.get("run", "")) for st in steps)
-    # Keep unused enum check out, verify provider default untouched
     assert LLMProvider.MOCK == "mock"
 
+    discovered = discover_repo_test_universe(test_paths=("tests/unit/test_scaffold.py",))
+    assert len(discovered) >= 10
+    assert any("tests/unit/test_scaffold.py::" in item.node_id for item in discovered)
 
-def test_real_108_test_64_commit_history_and_risk_baselines() -> None:
-    specs, history = generate_real_executed_change_history(REPO_ROOT, seed=42)
+
+def test_simulated_108_test_64_commit_history_and_shifted_risk_baselines() -> None:
+    specs, history = generate_simulated_change_history(REPO_ROOT, seed=42)
     assert len(specs) >= 100
     assert len(history) >= 60
-    assert all(not c.is_simulated for c in history)
+    assert all(c.is_simulated for c in history)
     assert compute_apfd(["a", "b", "c"], ["a"]) > 0.7
 
     results, extra = run_all_phase6_risk_baselines(REPO_ROOT, dev_cutoff=36, budget_tests=32)
@@ -259,3 +296,12 @@ def test_real_108_test_64_commit_history_and_risk_baselines() -> None:
     assert (agent_sum.risk_recall or 0.0) >= (rand_sum.risk_recall or 0.0)
     assert (agent_sum.risk_apfd or 0.0) > (rand_sum.risk_apfd or 0.0)
     assert extra["risk_agent:deterministic"]["avg_selected"] <= 32
+
+    s_specs, s_history = generate_shifted_simulated_change_history(REPO_ROOT, seed=1337)
+    assert len(s_specs) == 120
+    assert len(s_history) == 64
+    assert all(c.is_simulated for c in s_history)
+    s_results, _ = run_shifted_phase6_risk_baselines(REPO_ROOT, dev_cutoff=36, budget_tests=32)
+    assert (s_results["risk_shift_agent:deterministic"].risk_recall or 0.0) > (
+        s_results["risk_shift_path_heuristic:none"].risk_recall or 0.0
+    )

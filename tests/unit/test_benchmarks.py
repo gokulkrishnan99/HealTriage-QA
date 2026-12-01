@@ -310,6 +310,15 @@ def test_wilson_ci_paired_and_hard_decoy_datasets() -> None:
     for mtype in MutationType:
         assert sum(1 for c in paired if c.mutation_type == mtype) == 6
 
+    from benchmarks.datasets.healing_hard_decoy_cases import (
+        get_original_valid_hard_decoy_cases,
+        get_replacement_hard_decoy_cases,
+    )
+
+    orig_7 = get_original_valid_hard_decoy_cases()
+    repl_10 = get_replacement_hard_decoy_cases()
     hard_decoys = get_hard_decoy_healing_cases()
-    assert len(hard_decoys) >= 10
+    assert len(orig_7) == 7
+    assert len(repl_10) == 10
+    assert len(hard_decoys) == 17
     assert all(c.is_decoy for c in hard_decoys)

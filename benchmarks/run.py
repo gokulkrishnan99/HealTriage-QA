@@ -15,7 +15,10 @@ from benchmarks.baselines.healing_baselines import (
     run_paired_live_and_replay_healing,
 )
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
-from benchmarks.baselines.risk_baselines import run_all_phase6_risk_baselines
+from benchmarks.baselines.risk_baselines import (
+    run_all_phase6_risk_baselines,
+    run_shifted_phase6_risk_baselines,
+)
 from benchmarks.baselines.triage_baselines import (
     build_triage_mock_adapter,
     run_kafka_event_triage_slice,
@@ -171,10 +174,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.baseline == "healing-hard-decoys":
-        hd_res = run_hard_decoy_healing_slice(pages_dir=pages_dir, prompts_dir=prompts_dir)
-        store.save(hd_res)
-        _print_heal_summary(hd_res)
-        print(render_healing_slices_markdown(hd_res))
+        hd_results = run_hard_decoy_healing_slice(pages_dir=pages_dir, prompts_dir=prompts_dir)
+        for _hd_name, hd_res in hd_results.items():
+            store.save(hd_res)
+            _print_heal_summary(hd_res)
+            if hd_res.heal_ci_95 and hd_res.false_heal_ci_95:
+                hlo, hhi = hd_res.heal_ci_95
+                flo, fhi = hd_res.false_heal_ci_95
+                print(
+                    f"[hard-decoys] {hd_res.baseline_name}: "
+                    f"heal_ci_95=[{hlo * 100:.1f}%, {hhi * 100:.1f}%] "
+                    f"false_heal_ci_95=[{flo * 100:.1f}%, {fhi * 100:.1f}%]"
+                )
+        print(render_healing_slices_markdown(hd_results["hard_decoy_combined_17"]))
         return 0
 
     if args.baseline in {"all", "no_ai_retry", "healing"}:
@@ -204,6 +216,23 @@ def main(argv: list[str] | None = None) -> int:
         for _rkey, rsum in risk_results.items():
             store.save(rsum)
         print(render_risk_comparison_table(risk_results, risk_extra))
+        esc_det = risk_extra.get("risk_agent:deterministic", {}).get("escaped_details")
+        if esc_det:
+            print(f"[risk] escaped failures (agent): {esc_det}")
+        shift_results, shift_extra = run_shifted_phase6_risk_baselines(REPO_ROOT)
+        for _skey, ssum in shift_results.items():
+            store.save(ssum)
+        print(
+            render_risk_comparison_table(
+                shift_results,
+                shift_extra,
+                prefix="risk_shift",
+                title=(
+                    "### Phase 6 Distribution-Shift Simulated History "
+                    "(`is_simulated=True`, seed=1337, +12 tests, renamed files & mapping drift)"
+                ),
+            )
+        )
     else:
         risk_results = {}
 
