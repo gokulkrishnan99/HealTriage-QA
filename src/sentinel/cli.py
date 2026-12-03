@@ -231,6 +231,8 @@ def discover_repo_test_universe(
                 sys.executable,
                 "-m",
                 "pytest",
+                "-p",
+                "no:langsmith",
                 "--collect-only",
                 "-o",
                 "addopts=",

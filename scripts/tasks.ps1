@@ -21,6 +21,7 @@ $env:POETRY_CONFIG_DIR = Join-Path $LocalTools "poetry-config"
 $env:POETRY_DATA_DIR = Join-Path $LocalTools "poetry-data"
 $env:POETRY_VIRTUALENVS_IN_PROJECT = "true"
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $LocalTools "playwright-browsers"
+$env:KMP_DUPLICATE_LIB_OK = "TRUE"
 $env:PATH = "$($env:UV_TOOL_BIN_DIR);$($env:PATH)"
 
 $PoetryExe = Join-Path $env:UV_TOOL_BIN_DIR "poetry.exe"
@@ -33,6 +34,17 @@ function Invoke-Poetry {
     } else {
         & poetry @ArgsList
     }
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+}
+
+function Invoke-VenvPython {
+    param([string[]]$ArgsList)
+    if (-not (Test-Path $VenvPython)) {
+        throw "Project venv Python not found at $VenvPython; run setup first."
+    }
+    & $VenvPython @ArgsList
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
     }
@@ -60,7 +72,7 @@ try {
             }
             Invoke-Poetry @("env", "use", $py312)
             Invoke-Poetry @("install")
-            Invoke-Poetry @("run", "playwright", "install", "chromium")
+            Invoke-VenvPython @("-m", "playwright", "install", "chromium")
         }
         "install" {
             $argsList = @("install")
@@ -68,35 +80,35 @@ try {
                 $argsList += @("--with", "embeddings")
             }
             Invoke-Poetry $argsList
-            Invoke-Poetry @("run", "playwright", "install", "chromium")
+            Invoke-VenvPython @("-m", "playwright", "install", "chromium")
         }
         "lint" {
-            Invoke-Poetry @("run", "ruff", "check", "src", "tests", "benchmarks")
-            Invoke-Poetry @("run", "ruff", "format", "--check", "src", "tests", "benchmarks")
+            Invoke-VenvPython @("-m", "ruff", "check", "src", "tests", "benchmarks")
+            Invoke-VenvPython @("-m", "ruff", "format", "--check", "src", "tests", "benchmarks")
         }
         "typecheck" {
-            Invoke-Poetry @("run", "mypy", "src")
+            Invoke-VenvPython @("-m", "mypy", "src")
         }
         "test-unit" {
-            Invoke-Poetry @("run", "pytest", "tests/unit", "--cov=src/sentinel", "--cov-report=term-missing")
+            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/unit", "--cov=src/sentinel", "--cov-report=term-missing")
         }
         "test-e2e" {
-            $e2eArgs = @("run", "pytest", "tests/e2e", "--alluredir=allure-results")
+            $e2eArgs = @("-m", "pytest", "-p", "no:langsmith", "tests/e2e", "--alluredir=allure-results")
             if ($Headed) {
                 $e2eArgs += "--headed"
             }
-            Invoke-Poetry $e2eArgs
+            Invoke-VenvPython $e2eArgs
         }
         "test" {
-            Invoke-Poetry @("run", "pytest", "tests/unit", "--cov=src/sentinel", "--cov-report=term-missing")
-            Invoke-Poetry @("run", "pytest", "tests/e2e", "--alluredir=allure-results")
+            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/unit", "--cov=src/sentinel", "--cov-report=term-missing")
+            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/e2e", "--alluredir=allure-results")
         }
         "benchmark" {
             $env:SENTINEL_LLM_PROVIDER = $Provider
-            Invoke-Poetry @("run", "python", "-m", "benchmarks.run", "--provider", $Provider)
+            Invoke-VenvPython @("-m", "benchmarks.run", "--provider", $Provider)
         }
         "explainability-report" {
-            Invoke-Poetry @("run", "python", "-m", "sentinel.reporting.explainability_html")
+            Invoke-VenvPython @("-m", "sentinel.reporting.explainability_html")
         }
         "clean" {
             $targets = @(

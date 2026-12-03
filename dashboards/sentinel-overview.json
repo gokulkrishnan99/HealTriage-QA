@@ -152,6 +152,44 @@
           "legendFormat": "{{scope}}"
         }
       ]
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Test Generation Pipeline (Stories, Accepted/Rejected Tests & Mutant Kill Rate)",
+      "gridPos": { "x": 0, "y": 24, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sentinel_generation_stories_total",
+          "legendFormat": "story={{outcome}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sentinel_generation_tests_total",
+          "legendFormat": "test={{outcome}} ({{reason}})"
+        },
+        {
+          "refId": "C",
+          "expr": "sentinel_generation_mutation_kill_rate * 100",
+          "legendFormat": "kill={{baseline}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "bargauge",
+      "title": "Code Review Findings by Rule (SENTINEL-R001..R006)",
+      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sentinel_code_review_findings_total",
+          "legendFormat": "{{rule_id}}"
+        }
+      ]
     }
   ]
 }

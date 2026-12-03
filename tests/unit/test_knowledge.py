@@ -8,8 +8,10 @@ import numpy as np
 import pytest
 
 from sentinel.knowledge import (
+    FaissFlatIPIndex,
     HashEmbedder,
     KnowledgeStore,
+    NumpyFlatIPIndex,
     SentenceTransformerEmbedder,
     create_embedder,
 )
@@ -151,3 +153,48 @@ def test_knowledge_store_persists_redacts_and_retrieves_similar_failures(
     reviews = reloaded.list_human_reviews()
     assert len(reviews) == 1
     assert reviews[0].review_id == rev.review_id
+
+
+def test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity(tmp_path: Path) -> None:
+    embedder = HashEmbedder(dimension=64)
+    # Construct identical duplicate vectors + distinct vectors to test deterministic tie-breaking
+    v_dup = embedder.embed(["Timeout waiting for checkout button"])[0]
+    v_other = embedder.embed(["HTTP 503 internal server outage on orders"])[0]
+    vectors = np.vstack([v_dup, v_other, v_dup, v_other]).astype(np.float32)
+    query = v_dup.reshape(1, -1).astype(np.float32)
+
+    np_idx = NumpyFlatIPIndex(64)
+    np_idx.add(vectors)
+    np_scores, np_inds = np_idx.search(query, k=4)
+    # Tied max scores (rows 0 and 2) must break ties in ascending 0-based index order: [0, 2, ...]
+    assert list(np_inds[0][:2]) == [0, 2]
+    assert np.allclose(np_scores[0][0], np_scores[0][1], atol=1e-6)
+
+    # Verify save & reload on NumpyFlatIPIndex
+    npz_path = tmp_path / "vec.npz"
+    np_idx.save(npz_path)
+    np_reloaded = NumpyFlatIPIndex.load_or_create(npz_path, 64)
+    rs, ri = np_reloaded.search(query, k=4)
+    assert list(ri[0]) == list(np_inds[0])
+    assert np.allclose(rs, np_scores, atol=1e-6)
+
+    # Verify KnowledgeStore explicit numpy backend + active_vector_backend property
+    ks_np = KnowledgeStore(db_path=tmp_path / "np.db", vector_backend="numpy")
+    assert ks_np.active_vector_backend == "numpy"
+    ks_np.record_failure(
+        test_id="t1",
+        category=FailureCategory.LOCATOR,
+        summary_text="Timeout waiting for checkout button",
+        recommended_action="Check locator",
+    )
+    assert len(ks_np.search_similar("checkout button timeout", top_k=1)) == 1
+
+    # Compare NumPy vs FAISS on identical vectors (skip FAISS assertion cleanly if host blocks DLL)
+    try:
+        faiss_idx = FaissFlatIPIndex(64)
+    except (ImportError, OSError) as exc:
+        pytest.skip(f"FAISS unavailable in host environment ({exc})")
+    faiss_idx.add(vectors)
+    f_scores, f_inds = faiss_idx.search(query, k=4)
+    assert list(f_inds[0]) == list(np_inds[0])
+    assert np.allclose(f_scores, np_scores, atol=1e-5)

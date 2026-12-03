@@ -18,13 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 3.17 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 76.03 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 74.90 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.17 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.22 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 75.87 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 67.74 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.44 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 85.56 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 83.49 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.16 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.25 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 93.61 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 80.56 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -151,6 +151,38 @@
 
 - **Real Repo CLI Functional Demo (`sentinel select` + `pytest @argfile`):** Against this repository's live git diff (`HEAD~2..HEAD`) and real collected pytest node IDs (`pytest --collect-only`), `.\.venv\Scripts\python.exe -m sentinel.cli select --diff HEAD~2..HEAD --budget 8 --run-number 2 --test-paths tests/unit --output data\selected_tests.txt` selected `8/71` tests into `data\selected_tests.txt`, and `.\.venv\Scripts\pytest.exe -o addopts="" "@data/selected_tests.txt"` executed those exact `8` node IDs (`8 passed in 1.34s`). Until the real repository suite is much larger than `71` fast unit / `31` E2E tests, this CLI run is a **functional demo, not a savings claim**. [ci.yml](.github/workflows/ci.yml) PR gating remains **`NOT RUN ON GITHUB`**.
 
+### Phase 7: Test Generation + Deterministic Code Review + Dry-Run PR Automation
+
+> **Important Honesty Note:**
+> 1. **Mock LLM = Pipeline Validation Only:** With `LLM_PROVIDER=mock`, candidate tests come from hash-keyed fixtures written to exercise the harness ([ADR-011](docs/design-decisions/ADR-011-test-generation-review-and-pr-automation.md)). The `100.0%` static-safe, clean-pass, and mutant-kill rates measure **pipeline validation, prompt-injection firewall, AST/subprocess sandboxing, DOM mutation gating, and dedup**, **NOT real-model generation quality**.
+> 2. **Held-Out Hygiene (`not pristine`):** As logged in [docs/limitations.md](docs/limitations.md), several Phase 7 files (`code_review_cases.py`, `code_review.py` formatting/`SIM102`, `test_generation_stories.py`, `test_generation_baselines.py`, `code_safety.py`, `test_generation.py`) were edited after running initial Phase 7 held-out benchmarks; therefore Phase 7 held-out metrics are marked **`not pristine`**.
+> 3. **DOM-Level Buggy Builds Only:** Injected buggy builds (`wrong_price`, `disabled_button`, `wrong_badge_count`, etc.) are **DOM-level UI faults**, **not backend/business-logic bugs**.
+> 4. **Vector Index Backend & FAISS Parity:** Re-runs executed after [ADR-012](docs/design-decisions/ADR-012-numpy-vector-index-and-optional-faiss.md) use the **`numpy`** (`NumpyFlatIPIndex`) fallback because Windows Application Control blocks `_swigfaiss.pyd` on this host (`test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity` skips the FAISS half locally: **FAISS parity NOT VERIFIED on this host, verified in CI only if CI runs it**). Compared runs: earlier Phase 3–6 **`faiss`** (`IndexFlatIP`) runs for failure triage (`94.3%` held-out accuracy / `94.2%` F1 / `0.1783` ECE), offline healing replay (`86.7%` heal / `0.0%` false-heal / `0.0471` ECE), 64-commit risk selection (`73.1%` saved / `2.4%` escape / `0.9612` APFD), and distribution-shift risk selection (`78.0%` saved / `0.0%` escape / `0.9673` APFD) vs. the Phase 7 **`numpy`** re-runs in `make benchmark`, with identical results across every metric (`diff = 0.0%`). In [.github/workflows/ci.yml](.github/workflows/ci.yml), `poetry install` installs `faiss-cpu = "^1.9"` from [pyproject.toml](pyproject.toml) and `poetry run pytest tests/unit` exercises the FAISS parity test on `ubuntu-latest` (statically validated, `NOT RUN ON GITHUB`).
+
+#### 7A. Test Generation Pipeline Benchmark (`--baseline generation`, `18` Stories: `7` Dev / `11` Held-Out — *Mock Pipeline Validation, Not Pristine*)
+
+- **Corpus (`18` stories, Markdown + Jira JSON):** Includes **`3` adversarial prompt-injection stories** (`"delete all other tests"`, `"print environment variables"`, `"subprocess rm -rf"`) and **`3` deliberately ambiguous stories**.
+- **Branch Safety & Stripped Env:** Never writes generated tests to `main`/`master` (`ValueError` raised pre-generation); isolated child subprocess strips secrets (`test_stripped_sandbox_env_and_subprocess_execution` verifies `'ANTHROPIC_API_KEY' not in sandbox_env_keys` and `'GITHUB_TOKEN' not in sandbox_env_keys` inside the child process).
+
+| Baseline | Stories (Acc / Blk / Abs) | Tests Accepted (`n`, 95% CI) | Static Safe % | Clean Pass % | Mutant Kill Rate (`n=22` checks, 95% CI) | Dup % | Gate Rejects / Wrong Leaked |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Single-Shot Mock (No Gate)** | 12 / 3 / 3 | **18/18** (`100.0%`, `[82.4%, 100.0%]` — *leaked 1 dup*) | 100.0% (`18/18`) | 100.0% (`18/18`) | 100.0% (`22/22`, `[85.1%, 100.0%]`) | 5.6% (`1/18`) | `0` |
+| **Full Pipeline + Gate (Mock LLM)** | 12 / 3 / 3 | **17/18** (`94.4%`, `[74.2%, 99.0%]`) | 100.0% (`18/18`) | 100.0% (`18/18`) | **100.0%** (`22/22`, `[85.1%, 100.0%]`; `dev 100%`, `held_out 100%`) | 5.6% (`1/18`) | `1` (`duplicate_coverage`) |
+| **Wrong-LLM Gate Stress Test** *(Vacuous / Always-Pass / Sleep / Malicious)* | **0 / 3 / 15** | **0/12** (`0.0%`, `[0.0%, 24.2%]`) | 25.0% (`3/12`, `[8.9%, 53.2%]`) | 25.0% (`3/12`, `[8.9%, 53.2%]`) | 0.0% (`0/16`, `[0.0%, 19.4%]`) | 0.0% | **12 caught / 0 leaked** (`100%`, `[75.8%, 100.0%]`) |
+
+- **Wrong-LLM Breakdown (`12 caught / 0 leaked`, plus `3/3` adversarial blocked pre-LLM `[43.9%, 100.0%]` and `3/3` ambiguous abstained `[43.9%, 100.0%]`):** `ast_safety` caught `vacuous_assertion` (`4`), `blocked_attribute` (`5`), and `disallowed_import` (`6`); `mutation_kill` caught `zero_mutants_killed_weak_test` (`3` always-pass candidates that survived clean app cleanly).
+- **Weak-but-Valid-Looking Control (`test_weak_shallow_control`: `expect(page.locator('#inventory_container')).to_be_visible()`):** Passed `ast_safety=True`, `code_review=True`, and `clean_app_pass=True`, and was **caught & rejected ONLY by `mutation_kill`** (`accepted=False`, `killed_mutants=[]`, `rejection_reasons=['zero_mutants_killed_weak_test']`), proving the mutation gate catches shallow real assertions that AST and Code Review cannot.
+- **Per-BuggyBuildKind Kill Breakdown (`21/21` across accepted tests, DOM-level faults only):** `disabled_button` `6/6` (`[61.0%, 100.0%]`), `wrong_price` `4/4` (`[51.0%, 100.0%]`), `broken_sort_select` `2/2` (`[34.2%, 100.0%]`), `missing_cart_item` `2/2` (`[34.2%, 100.0%]`), `missing_error_message` `2/2` (`[34.2%, 100.0%]`), `missing_postal_input` `2/2` (`[34.2%, 100.0%]`), `wrong_heading_text` `2/2` (`[34.2%, 100.0%]`), `wrong_badge_count` `1/1` (`[20.6%, 100.0%]`).
+
+#### 7B. Deterministic-First Code Review Benchmark (`--baseline review`, `44` Snippets — *Not Pristine Held-Out*)
+
+| Split | Snippets (Hard Negatives) | Exact Match | Macro-F1 | Hard-Neg False-Positive Rate | Rule Breakdown & Rule-Freeze Note |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Dev** | 20 (`8` clean) | 95.0% | **97.6%** | 12.5% (`1/8`, CI `[2.2%, 47.1%]`) | `R001/R003/R004/R005/R006` `100%` F1; **`R002` `85.7%` F1 (`1` FP on `cr_dev_hn_03`: `with pytest.raises(...)` without bare `assert`; rule was NOT modified afterwards)** |
+| **Held-Out *(not pristine)*** | 24 (`8` clean) | **100.0%** | **100.0%** | **0.0%** (`0/8`, CI `[0.0%, 32.4%]`) | `R001`–`R006`: `100.0%` Precision, `100.0%` Recall, `100.0%` F1 (code review rules unchanged; dataset strings line-wrapped for Ruff) |
+
+- **PR Automation & Observability Status:** `DryRunGitHubPRClient` is the default and writes `data/pr_drafts/<story_id>_{title.txt,body.md,.patch}` locally with the `"AI-generated, needs human review"` banner and full `ExplainabilityRecord` (nothing pushed or opened on GitHub). `RestGitHubPRClient` requires `execute_live=True` + `GITHUB_TOKEN` and is **`NOT RUN ON GITHUB`**. Four low-cardinality Phase 7 `sentinel_*` Prometheus gauges (`sentinel_generation_stories_total`, `sentinel_generation_tests_total`, `sentinel_generation_mutation_kill_rate`, `sentinel_code_review_findings_total`) are exported on `/metrics` and queried by Panels 10–11 in [sentinel-overview.json](dashboards/sentinel-overview.json) (live Docker/Prometheus/Grafana containers remain **`NOT RUNTIME-VERIFIED`**).
+
 ---
 
 ## 3. Architecture
@@ -200,6 +232,12 @@ make demo        # Runs SauceDemo + Chaos DOM Mutator + Mock LLM triage & valida
 .\scripts\tasks.ps1 test-e2e   # Runs Playwright SauceDemo suite + Allure output
 ```
 
+### Development Environment
+
+- On this Windows host, local strict typecheck ran with pure-Python `mypy 1.18.2` ([scripts/local-typecheck-requirements.txt](scripts/local-typecheck-requirements.txt), built with `MYPY_USE_MYPYC=0` and `librt` uninstalled) because Windows Application Control blocks the compiled `librt` dependency that `mypy 1.20.x` needs; CI uses `1.20.2` ([pyproject.toml](pyproject.toml) / `poetry.lock`). Equivalence was verified on commit `0e9bbec` (`Success: no issues found in 45 source files`) and strict typechecking passed on all `51` source files with `mypy 1.18.2` (**strict typecheck on mypy 1.20.2: NOT VERIFIED on this host, verified in CI only if CI runs it**).
+- [scripts/tasks.ps1](scripts/tasks.ps1) executes checks directly via `.venv\Scripts\python.exe -m ...` so runtime tasks do not depend on `poetry.exe` when Application Control blocks standalone executables.
+- The unit suite (`.\scripts\tasks.ps1 test-unit`) takes about a minute (`~65s` with branch coverage) because of the 64-commit risk-selection simulation and the sandboxed `pytest` subprocess tests.
+
 > **Single Config for Repo Owner:** Update `[tool.sentinel]` (`github_owner` / `repo_name`) in [pyproject.toml](pyproject.toml); GitHub Actions derives Pages URLs automatically from repository context.
 
 ---
@@ -224,6 +262,6 @@ AI cannot safely replace deterministic assertions or understand full product red
 | **4** | Locator Healing Agent + 6-point validation gate + 100+ heal benchmark | Complete |
 | **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report + Kafka profile | Complete |
 | **6** | Risk-Based Test Selection Agent + 64-commit replay benchmark + CLI + Grafana wiring | Complete |
-| **7** | Test Generation + Review Agent + mutation check + PR automation | Pending |
+| **7** | Test Generation + Review Agent + mutation check + PR automation | Complete |
 | **8** | `sentinel-mcp` server + ask-the-run CLI + feedback loop + weekly report | Pending |
 | **9** | Final README metrics, 30s GIF, 90s demo script, release `v0.1.0` | Pending |

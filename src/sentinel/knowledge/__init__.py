@@ -7,19 +7,25 @@ from sentinel.knowledge.embeddings import (
     create_embedder,
 )
 from sentinel.knowledge.store import (
+    FaissFlatIPIndex,
     HumanReviewItem,
     KnowledgeStore,
+    NumpyFlatIPIndex,
     SimilarFailureMatch,
     StoredFailure,
+    VectorIndexBackend,
 )
 
 __all__ = [
     "EmbeddingBackend",
+    "FaissFlatIPIndex",
     "HashEmbedder",
     "HumanReviewItem",
     "KnowledgeStore",
+    "NumpyFlatIPIndex",
     "SentenceTransformerEmbedder",
     "SimilarFailureMatch",
     "StoredFailure",
+    "VectorIndexBackend",
     "create_embedder",
 ]

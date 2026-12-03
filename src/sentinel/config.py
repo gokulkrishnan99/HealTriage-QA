@@ -62,6 +62,7 @@ class SentinelSettings(BaseModel):
     heal_confidence_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
     heal_mode: HealMode = HealMode.SUGGEST_PATCH
     app_profile_path: str = "apps/saucedemo.yaml"
+    vector_backend: str = "auto"
     redact_pii: bool = True
     otel_endpoint: str | None = None
     kafka_bootstrap_servers: str | None = None
@@ -75,6 +76,7 @@ class SentinelSettings(BaseModel):
         provider_raw = source.get("SENTINEL_LLM_PROVIDER")
         threshold_raw = source.get("SENTINEL_HEAL_CONFIDENCE_THRESHOLD")
         mode_raw = source.get("SENTINEL_HEAL_MODE")
+        vec_raw = source.get("SENTINEL_VECTOR_BACKEND")
         otel_raw = source.get("OTEL_EXPORTER_OTLP_ENDPOINT")
         kafka_raw = source.get("KAFKA_BOOTSTRAP_SERVERS")
 
@@ -91,6 +93,7 @@ class SentinelSettings(BaseModel):
             else defaults.heal_confidence_threshold,
             heal_mode=HealMode(mode_raw.strip().lower()) if mode_raw else defaults.heal_mode,
             app_profile_path=source.get("SENTINEL_APP_PROFILE") or defaults.app_profile_path,
+            vector_backend=vec_raw.strip().lower() if vec_raw else defaults.vector_backend,
             redact_pii=_parse_bool(source.get("SENTINEL_REDACT_PII"), defaults.redact_pii),
             otel_endpoint=otel_raw.strip() if otel_raw and otel_raw.strip() else None,
             kafka_bootstrap_servers=(

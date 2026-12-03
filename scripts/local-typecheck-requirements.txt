@@ -1,0 +1,8 @@
+# Local-only pure-Python mypy pin for Windows hosts where Application Control
+# blocks the compiled `librt` dependency required by mypy >= 1.19.
+# Install with:
+#   $env:MYPY_USE_MYPYC="0"
+#   .\.venv\Scripts\python.exe -m pip install --no-binary mypy --force-reinstall --no-deps -r scripts/local-typecheck-requirements.txt
+#   .\.venv\Scripts\python.exe -m pip uninstall -y librt
+# Authoritative CI check remains mypy==1.20.2 in pyproject.toml / poetry.lock.
+mypy==1.18.2

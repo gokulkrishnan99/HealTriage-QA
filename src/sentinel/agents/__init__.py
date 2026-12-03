@@ -1,5 +1,11 @@
 """Core SentinelAI-QA agents and plugin interfaces."""
 
+from sentinel.agents.code_review import (
+    CodeReviewAgent,
+    CodeReviewResult,
+    ReviewFinding,
+    ReviewSeverity,
+)
 from sentinel.agents.event_plugin import (
     EventEvidence,
     EventEvidenceProvider,
@@ -30,6 +36,14 @@ from sentinel.agents.risk_selection import (
     fit_risk_weights,
     write_selected_tests_file,
 )
+from sentinel.agents.test_generation import (
+    AcceptanceCriterion,
+    GeneratedTestCase,
+    StoryGenerationResult,
+    TestGenerationAgent,
+    TestValidationOutcome,
+    UserStoryInput,
+)
 from sentinel.agents.triage import (
     FailureTriageAgent,
     LLMTriageOutput,
@@ -39,11 +53,15 @@ from sentinel.agents.triage import (
 )
 
 __all__ = [
+    "AcceptanceCriterion",
+    "CodeReviewAgent",
+    "CodeReviewResult",
     "DOMCandidate",
     "EventEvidence",
     "EventEvidenceProvider",
     "EventEvidenceStatus",
     "FailureTriageAgent",
+    "GeneratedTestCase",
     "HealRequest",
     "KafkaEventEvidenceProvider",
     "KafkaMessageEnvelope",
@@ -52,6 +70,8 @@ __all__ = [
     "LLMTriageOutput",
     "LocatorHealingAgent",
     "RankingMode",
+    "ReviewFinding",
+    "ReviewSeverity",
     "RiskSelectionAgent",
     "RiskSelectionRequest",
     "RiskSelectionResult",
@@ -61,8 +81,12 @@ __all__ = [
     "RulesTriageClassifier",
     "SelectedTest",
     "SimulatedEventEvidenceProvider",
+    "StoryGenerationResult",
+    "TestGenerationAgent",
     "TestHistoryRecord",
+    "TestValidationOutcome",
     "TriageInput",
+    "UserStoryInput",
     "compute_flip_rate",
     "fit_risk_weights",
     "write_selected_tests_file",

@@ -30,6 +30,10 @@ EXPORTED_METRIC_NAMES: frozenset[str] = frozenset(
         "sentinel_test_debt_pending_reviews",
         "sentinel_llm_cost_usd_total",
         "sentinel_llm_tokens_total",
+        "sentinel_generation_stories_total",
+        "sentinel_generation_tests_total",
+        "sentinel_generation_mutation_kill_rate",
+        "sentinel_code_review_findings_total",
     }
 )
 
@@ -193,6 +197,30 @@ def collect_metrics_registry(
         ["model", "direction"],
         registry=registry,
     )
+    g_gen_stories = Gauge(
+        "sentinel_generation_stories_total",
+        "Test generation stories processed by outcome",
+        ["outcome"],
+        registry=registry,
+    )
+    g_gen_tests = Gauge(
+        "sentinel_generation_tests_total",
+        "Generated candidate tests accepted/rejected by low-cardinality reason",
+        ["outcome", "reason"],
+        registry=registry,
+    )
+    g_gen_kill = Gauge(
+        "sentinel_generation_mutation_kill_rate",
+        "Measured DOM-level mutant kill rate per generation baseline (0.0-1.0)",
+        ["baseline"],
+        registry=registry,
+    )
+    g_review_findings = Gauge(
+        "sentinel_code_review_findings_total",
+        "Deterministic and AI code review findings grouped by rule ID",
+        ["rule_id"],
+        registry=registry,
+    )
 
     cat_counts, dur_acc, pending_reviews, llm_acc = _read_knowledge_metrics(knowledge_db)
     for cat in sorted(_ALLOWED_CATEGORIES):
@@ -216,6 +244,14 @@ def collect_metrics_registry(
     risk_scopes: dict[str, float] = {}
     heal_totals: dict[str, int] = {k: 0 for k in _ALLOWED_OUTCOMES}
     split_totals: dict[str, int] = {"dev": 0, "held_out": 0}
+    gen_story_counts: dict[str, int] = {
+        "accepted": 0,
+        "blocked_adversarial": 0,
+        "abstained": 0,
+    }
+    gen_test_counts: dict[tuple[str, str], int] = {("accepted", "passed_all_gates"): 0}
+    gen_kill_rates: dict[str, float] = {}
+    review_rule_counts: dict[str, int] = {}
     has_benchmark_rows = False
 
     if benchmarks_db.is_file():
@@ -293,6 +329,33 @@ def collect_metrics_registry(
                                 risk_scopes["recall"] = float(parsed_sum["risk_recall"])
                             if parsed_sum.get("risk_apfd") is not None:
                                 risk_scopes["apfd"] = float(parsed_sum["risk_apfd"])
+                        if parsed_sum.get("gen_stories_total") is not None and (
+                            b_label == "gen_full_pipeline" or not gen_kill_rates
+                        ):
+                            gen_story_counts["accepted"] = int(
+                                parsed_sum.get("gen_stories_accepted") or 0
+                            )
+                            gen_story_counts["blocked_adversarial"] = int(
+                                parsed_sum.get("gen_stories_blocked") or 0
+                            )
+                            gen_story_counts["abstained"] = int(
+                                parsed_sum.get("gen_stories_abstained") or 0
+                            )
+                            gen_test_counts[("accepted", "passed_all_gates")] = int(
+                                parsed_sum.get("gen_tests_accepted_count") or 0
+                            )
+                            for r_tag, r_cnt in (
+                                parsed_sum.get("gen_rejection_reasons") or {}
+                            ).items():
+                                safe_tag = sanitize_metric_label(str(r_tag), default="rejected")
+                                gen_test_counts[("rejected", safe_tag)] = int(r_cnt)
+                        if parsed_sum.get("gen_mutation_kill_rate") is not None:
+                            gen_kill_rates[key] = float(parsed_sum["gen_mutation_kill_rate"])
+                        for rule_k, rule_v in (
+                            parsed_sum.get("review_finding_counts") or {}
+                        ).items():
+                            safe_rule = sanitize_metric_label(str(rule_k), default="SENTINEL-R000")
+                            review_rule_counts[safe_rule] = int(rule_v)
                     except (ValueError, TypeError):
                         pass
 
@@ -322,6 +385,27 @@ def collect_metrics_registry(
             g_risk_trend.labels(scope=sanitize_metric_label(scope_key)).set(val)
     else:
         g_risk_trend.labels(scope="not_yet_measured").set(0.0)
+
+    for g_out, g_cnt in gen_story_counts.items():
+        g_gen_stories.labels(outcome=sanitize_metric_label(g_out)).set(float(g_cnt))
+
+    for (tst_out, tst_reason), tst_cnt in gen_test_counts.items():
+        g_gen_tests.labels(
+            outcome=sanitize_metric_label(tst_out),
+            reason=sanitize_metric_label(tst_reason),
+        ).set(float(tst_cnt))
+
+    if gen_kill_rates:
+        for gb_key, gb_val in gen_kill_rates.items():
+            g_gen_kill.labels(baseline=sanitize_metric_label(gb_key)).set(gb_val)
+    else:
+        g_gen_kill.labels(baseline="not_yet_measured").set(0.0)
+
+    if review_rule_counts:
+        for rule_id, r_cnt in review_rule_counts.items():
+            g_review_findings.labels(rule_id=sanitize_metric_label(rule_id)).set(float(r_cnt))
+    else:
+        g_review_findings.labels(rule_id="not_yet_measured").set(0.0)
 
     if not has_benchmark_rows:
         g_heal_rate.labels(baseline="none").set(0.0)

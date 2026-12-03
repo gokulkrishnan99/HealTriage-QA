@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+from benchmarks.baselines.code_review_baselines import run_code_review_benchmark
 from benchmarks.baselines.healing_baselines import (
     run_all_phase4_healing_baselines,
     run_hard_decoy_healing_slice,
@@ -19,6 +20,10 @@ from benchmarks.baselines.risk_baselines import (
     run_all_phase6_risk_baselines,
     run_shifted_phase6_risk_baselines,
 )
+from benchmarks.baselines.test_generation_baselines import (
+    collect_generation_diagnostics,
+    run_all_phase7_generation_baselines,
+)
 from benchmarks.baselines.triage_baselines import (
     build_triage_mock_adapter,
     run_kafka_event_triage_slice,
@@ -29,6 +34,8 @@ from benchmarks.baselines.triage_baselines import (
 from benchmarks.datasets.healing_full_cases import get_full_healing_cases
 from benchmarks.datasets.triage_cases import get_triage_benchmark_cases
 from benchmarks.report import (
+    render_code_review_report,
+    render_generation_comparison_table,
     render_healing_calibration_table,
     render_healing_slices_markdown,
     render_risk_comparison_table,
@@ -114,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
             "triage",
             "triage-kafka",
             "risk",
+            "generation",
+            "review",
         ],
         help="Baseline group to execute (default: all)",
     )
@@ -326,6 +335,55 @@ def main(argv: list[str] | None = None) -> int:
                 f"llm_route={(kafka_llm.llm_routing_rate or 0) * 100:.1f}% "
                 f"ece={kafka_llm.triage_ece:.4f}"
             )
+
+    if args.baseline in {"all", "review"}:
+        review_sum, review_splits = run_code_review_benchmark()
+        store.save(review_sum)
+        print(render_code_review_report(review_splits))
+
+    if args.baseline in {"all", "generation"}:
+        gen_backend = "playwright" if args.baseline == "generation" else "replay_dom"
+        gen_results = run_all_phase7_generation_baselines(
+            prompts_dir=prompts_dir,
+            pages_dir=pages_dir,
+            sandbox_backend=gen_backend,
+        )
+        for _gkey, gsum in gen_results.items():
+            store.save(gsum)
+            print(
+                f"[gen] baseline={gsum.baseline_name} mode={gsum.execution_mode} "
+                f"stories_acc={gsum.gen_stories_accepted}/{gsum.gen_stories_total} "
+                f"blocked={gsum.gen_stories_blocked} abstained={gsum.gen_stories_abstained} "
+                f"tests_acc={gsum.gen_tests_accepted_count} "
+                f"tests_rej={gsum.gen_tests_rejected_count} "
+                f"static={((gsum.gen_static_pass_rate or 0) * 100):.1f}% "
+                f"clean={((gsum.gen_clean_pass_rate or 0) * 100):.1f}% "
+                f"kill={((gsum.gen_mutation_kill_rate or 0) * 100):.1f}% "
+                f"kill_ci={gsum.heal_ci_95} "
+                f"dev_kill={gsum.gen_dev_mutation_kill_rate} "
+                f"ho_kill={gsum.gen_heldout_mutation_kill_rate} "
+                f"dup={((gsum.gen_duplicate_rate or 0) * 100):.1f}% "
+                f"ac_cov={((gsum.gen_ac_coverage_rate or 0) * 100):.1f}% "
+                f"rej={gsum.gen_rejection_reasons} "
+                f"wrong={gsum.gen_wrong_caught}/{gsum.gen_wrong_leaked} "
+                f"avg_latency={gsum.avg_latency_ms:.2f}ms"
+            )
+        print(render_generation_comparison_table(gen_results))
+        per_kind, weak_ctl = collect_generation_diagnostics(
+            prompts_dir=prompts_dir,
+            pages_dir=pages_dir,
+            sandbox_backend=gen_backend,
+        )
+        print("[gen] Per-BuggyBuildKind mutation kill rate:")
+        for kind_name, kstats in per_kind.items():
+            ci_t = kstats["ci_95"]
+            assert isinstance(ci_t, tuple)
+            print(
+                f"  - {kind_name}: {kstats['killed']}/{kstats['total']} "
+                f"({float(kstats['kill_rate']) * 100:.1f}%, "  # type: ignore[arg-type]
+                f"95% CI [{ci_t[0] * 100:.1f}%, {ci_t[1] * 100:.1f}%])"
+            )
+        print(f"[gen] Weak shallow control: {weak_ctl}")
 
     if args.update_readme:
         latest = store.load_latest()

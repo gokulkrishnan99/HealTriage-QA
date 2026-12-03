@@ -121,6 +121,14 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
             risk_escape_rate=0.04,
             risk_recall=0.96,
             risk_apfd=0.91,
+            gen_stories_total=18,
+            gen_stories_accepted=12,
+            gen_stories_blocked=3,
+            gen_stories_abstained=3,
+            gen_tests_accepted_count=16,
+            gen_rejection_reasons={"duplicate_coverage": 1},
+            gen_mutation_kill_rate=1.0,
+            review_finding_counts={"SENTINEL-R001": 5, "SENTINEL-R002": 5},
         )
     )
 
@@ -141,6 +149,9 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
     assert 'sentinel_risk_score_trend{scope="time_saved_pct"} 68.5' in body
     assert 'sentinel_risk_score_trend{scope="escape_rate"} 0.04' in body
     assert 'sentinel_risk_score_trend{scope="apfd"} 0.91' in body
+    assert 'sentinel_generation_stories_total{outcome="blocked_adversarial"} 3.0' in body
+    assert 'sentinel_generation_mutation_kill_rate{baseline="rules_llm_mock"} 1.0' in body
+    assert 'sentinel_code_review_findings_total{rule_id="SENTINEL-R001"} 5.0' in body
     # Strict label hygiene: no selectors, URLs, file paths, test node IDs, or PII in /metrics
     assert "alice@example.com" not in body
     assert "#login-button" not in body

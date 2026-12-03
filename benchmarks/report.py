@@ -285,6 +285,78 @@ def render_risk_comparison_table(
     return "\n".join(lines)
 
 
+def render_code_review_report(reports: Mapping[str, object]) -> str:
+    """Render Phase 7 Code Review Agent dev/held-out precision, recall, F1 & FPR."""
+    lines: list[str] = [
+        "### Phase 7 Code Review Agent Benchmark (44 Snippets: 20 Dev / 24 Held-Out)",
+        "",
+    ]
+    for split_key in ("dev", "held_out"):
+        rep = reports.get(split_key)
+        if rep is None:
+            continue
+        lines.extend(
+            [
+                f"#### Split: `{split_key}` (Exact Match={rep.exact_match_rate * 100:.1f}%, "  # type: ignore[attr-defined]
+                f"Macro-F1={rep.macro_f1 * 100:.1f}%, "  # type: ignore[attr-defined]
+                f"Hard-Neg FPR={rep.false_positive_rate * 100:.1f}% "  # type: ignore[attr-defined]
+                f"({rep.false_positives_on_clean}/{rep.hard_negatives}))",  # type: ignore[attr-defined]
+                "",
+                "| Rule ID | TP | FP | FN | Precision | Recall | F1 |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for row in rep.per_rule:  # type: ignore[attr-defined]
+            lines.append(
+                f"| `{row.rule_id}` | {row.tp} | {row.fp} | {row.fn} | "
+                f"{row.precision * 100:.1f}% | {row.recall * 100:.1f}% | {row.f1 * 100:.1f}% |"
+            )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def render_generation_comparison_table(gen_results: Mapping[str, BaselineSummary]) -> str:
+    """Render Phase 7 Test Generation benchmark (explicitly labeled mock pipeline validation)."""
+    order = (
+        ("gen_single_shot_no_gate:mock", "Single-Shot Mock (No Validation Gate)"),
+        ("gen_full_pipeline:mock", "Full Pipeline + Gate (Mock LLM — Pipeline Validation)"),
+        ("gen_wrong_llm:mock", "Wrong-LLM Gate Stress Test (Vacuous/Always-Pass/Sleep/Malicious)"),
+    )
+    lines = [
+        "### Phase 7 Test Generation Benchmark (18 Stories — Mock LLM Pipeline Validation)",
+        "",
+        "| Baseline | Stories (Acc / Blk / Abs) | Tests Acc | Static Safe % | Clean Pass % | "
+        "Mutation Kill Rate | Duplicate % | AC Cov % | Gate Rejects / Wrong Leaked |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for key, label in order:
+        s = gen_results.get(key)
+        if s is None:
+            continue
+        acc_s = s.gen_stories_accepted or 0
+        blk_s = s.gen_stories_blocked or 0
+        abs_s = s.gen_stories_abstained or 0
+        t_acc = s.gen_tests_accepted_count or 0
+        t_tot = t_acc + (s.gen_tests_rejected_count or 0)
+        stat_p = (s.gen_static_pass_rate or 0.0) * 100.0
+        cln_p = (s.gen_clean_pass_rate or 0.0) * 100.0
+        kill_p = (s.gen_mutation_kill_rate or 0.0) * 100.0
+        dup_p = (s.gen_duplicate_rate or 0.0) * 100.0
+        ac_p = (s.gen_ac_coverage_rate or 0.0) * 100.0
+        rej_cnt = s.gen_tests_rejected_count or 0
+        leaked_str = (
+            f" ({s.gen_wrong_caught} caught / {s.gen_wrong_leaked} leaked)"
+            if s.baseline_name == "gen_wrong_llm"
+            else ""
+        )
+        lines.append(
+            f"| **{label}** | {acc_s} / {blk_s} / {abs_s} | {t_acc}/{t_tot} | {stat_p:.1f}% | "
+            f"{cln_p:.1f}% | {kill_p:.1f}% | {dup_p:.1f}% | {ac_p:.1f}% | "
+            f"{rej_cnt}{leaked_str} |"
+        )
+    return "\n".join(lines)
+
+
 def update_readme_results(readme_path: Path, results: Mapping[str, BaselineSummary]) -> None:
     """Replace the benchmark table between markers in ``readme_path``."""
     content = readme_path.read_text(encoding="utf-8")
