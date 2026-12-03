@@ -17,7 +17,11 @@ from sentinel.agents.risk_selection import (
     TestHistoryRecord,
     write_selected_tests_file,
 )
+from sentinel.config import SentinelSettings
 from sentinel.knowledge.store import KnowledgeStore
+from sentinel.llm.factory import create_llm_adapter
+from sentinel.models import LLMProvider
+from sentinel.reporting.weekly_report import generate_weekly_report
 
 _TEST_FILE_SOURCE_MAP: dict[str, list[str]] = {
     "test_triage": [
@@ -377,6 +381,39 @@ def _run_select(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_ask(args: argparse.Namespace) -> int:
+    from sentinel.mcp.ask import AskTheRunClient
+
+    provider = LLMProvider(str(args.provider).strip().lower())
+    llm = create_llm_adapter(SentinelSettings(llm_provider=provider)) if args.with_llm else None
+    client = AskTheRunClient(
+        knowledge_db=Path(args.knowledge_db),
+        benchmarks_db=Path(args.benchmarks_db),
+        llm=llm,
+        use_subprocess=not bool(args.inproc),
+    )
+    result = client.ask(str(args.question))
+    print(f"[sentinel ask] intent={result.intent} abstained={result.abstained}")
+    print(result.answer)
+    if result.cited_record_ids:
+        print(f"Citations: {', '.join(result.cited_record_ids)}")
+    return 0
+
+
+def _run_report(args: argparse.Namespace) -> int:
+    res = generate_weekly_report(
+        knowledge_db=Path(args.knowledge_db),
+        benchmarks_db=Path(args.benchmarks_db),
+        out_dir=Path(args.out_dir),
+        period_days=int(args.period_days),
+    )
+    print(
+        f"[sentinel report] trend={res.trend_status} -> "
+        f"md={res.markdown_path} html={res.html_path}"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct the ``sentinel`` CLI parser."""
     parser = argparse.ArgumentParser(prog="sentinel", description="SentinelAI-QA CLI")
@@ -409,6 +446,22 @@ def build_parser() -> argparse.ArgumentParser:
     sel.add_argument("--history-json", default="", help="Optional JSON file of TestHistoryRecord")
     sel.add_argument("--db", default="", help="Optional KnowledgeStore SQLite DB path")
     sel.set_defaults(func=_run_select)
+
+    ask_p = sub.add_parser("ask", help="Ask-the-Run CLI grounded in sentinel-mcp tool records")
+    ask_p.add_argument("question", help="Natural-language QA question to answer with citations")
+    ask_p.add_argument("--knowledge-db", default="data/knowledge.db")
+    ask_p.add_argument("--benchmarks-db", default="data/benchmarks.db")
+    ask_p.add_argument("--provider", default="mock")
+    ask_p.add_argument("--with-llm", action="store_true", default=False)
+    ask_p.add_argument("--inproc", action="store_true", default=False)
+    ask_p.set_defaults(func=_run_ask)
+
+    rep_p = sub.add_parser("report", help="Generate weekly Markdown + HTML quality report")
+    rep_p.add_argument("--knowledge-db", default="data/knowledge.db")
+    rep_p.add_argument("--benchmarks-db", default="data/benchmarks.db")
+    rep_p.add_argument("--out-dir", default="reports/weekly")
+    rep_p.add_argument("--period-days", type=int, default=7)
+    rep_p.set_defaults(func=_run_report)
     return parser
 
 

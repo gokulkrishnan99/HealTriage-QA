@@ -1,0 +1,43 @@
+# Statically validated weekly report workflow (NOT RUN ON GITHUB).
+name: Weekly Quality Report
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-report:
+    name: Generate Weekly Quality Report (Artifact Only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pip install "poetry>=1.8,<2.2"
+
+      - name: Install dependencies
+        run: poetry install --extras mcp
+
+      - name: Generate weekly Markdown and HTML report
+        env:
+          SENTINEL_LLM_PROVIDER: mock
+        run: |
+          poetry run sentinel report --out-dir reports/weekly --period-days 7
+
+      - name: Upload weekly quality report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-quality-report
+          path: |
+            reports/weekly/weekly_report.md
+            reports/weekly/weekly_report.html

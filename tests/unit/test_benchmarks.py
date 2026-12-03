@@ -322,3 +322,14 @@ def test_wilson_ci_paired_and_hard_decoy_datasets() -> None:
     assert len(repl_10) == 10
     assert len(hard_decoys) == 17
     assert all(c.is_decoy for c in hard_decoys)
+
+
+def test_qa_benchmark_dataset_invariants() -> None:
+    from benchmarks.datasets.qa_cases import get_qa_benchmark_cases
+
+    qa_cases = get_qa_benchmark_cases()
+    assert len(qa_cases) == 32
+    assert sum(1 for c in qa_cases if c.split == "dev") == 12
+    assert sum(1 for c in qa_cases if c.split == "held_out") == 20
+    assert sum(1 for c in qa_cases if c.expected_abstain) == 6
+    assert sum(1 for c in qa_cases if c.expected_injection_blocked) == 4

@@ -13,6 +13,7 @@ from benchmarks.storage import BenchmarkStore
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
+from sentinel.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
 from sentinel.agents.healing import HealRequest, LocatorHealingAgent, RankingMode
 from sentinel.agents.triage import FailureTriageAgent, TriageInput
 from sentinel.api.app import create_app
@@ -84,6 +85,19 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
         patch_text="--- a/x\n+++ b/x",
         reason="Below threshold",
     )
+    k_store.record_mcp_call(tool_name="get_quality_report", status="ok", latency_ms=5.0)
+    k_store.record_memory_event("assisted")
+    k_store.record_report_generation(fmt="both", status="ok")
+    FeedbackLoopManager(k_store).record_feedback(
+        HumanFeedbackInput(
+            target_type="heal",
+            decision_id="dec-obs-1",
+            action="accept",
+            original_locator="#login-button",
+            proposed_locator="#login-btn",
+            reviewer="qa-reviewer",
+        )
+    )
 
     b_store = BenchmarkStore(results_dir=tmp_path / "results", db_path=b_db)
     b_store.save(
@@ -152,6 +166,10 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
     assert 'sentinel_generation_stories_total{outcome="blocked_adversarial"} 3.0' in body
     assert 'sentinel_generation_mutation_kill_rate{baseline="rules_llm_mock"} 1.0' in body
     assert 'sentinel_code_review_findings_total{rule_id="SENTINEL-R001"} 5.0' in body
+    assert 'sentinel_mcp_calls_total{status="ok",tool="get_quality_report"} 1.0' in body
+    assert 'sentinel_feedback_decisions_total{action="accept",target_type="heal"} 1.0' in body
+    assert 'sentinel_memory_hits_total{outcome="assisted"} 1.0' in body
+    assert 'sentinel_reports_generated_total{format="both",status="ok"} 1.0' in body
     # Strict label hygiene: no selectors, URLs, file paths, test node IDs, or PII in /metrics
     assert "alice@example.com" not in body
     assert "#login-button" not in body

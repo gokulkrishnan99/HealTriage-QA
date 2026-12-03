@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from benchmarks.baselines.code_review_baselines import run_code_review_benchmark
+from benchmarks.baselines.feedback_baselines import run_feedback_loop_benchmark
 from benchmarks.baselines.healing_baselines import (
     run_all_phase4_healing_baselines,
     run_hard_decoy_healing_slice,
@@ -16,6 +17,7 @@ from benchmarks.baselines.healing_baselines import (
     run_paired_live_and_replay_healing,
 )
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
+from benchmarks.baselines.qa_baselines import run_qa_benchmark
 from benchmarks.baselines.risk_baselines import (
     run_all_phase6_risk_baselines,
     run_shifted_phase6_risk_baselines,
@@ -123,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
             "risk",
             "generation",
             "review",
+            "qa",
+            "feedback",
         ],
         help="Baseline group to execute (default: all)",
     )
@@ -384,6 +388,52 @@ def main(argv: list[str] | None = None) -> int:
                 f"95% CI [{ci_t[0] * 100:.1f}%, {ci_t[1] * 100:.1f}%])"
             )
         print(f"[gen] Weak shallow control: {weak_ctl}")
+
+    if args.baseline in {"all", "qa"}:
+        qa_res = run_qa_benchmark()
+        ans = qa_res["answer_correctness"]
+        dev = qa_res["dev"]
+        ho = qa_res["held_out"]
+        cit = qa_res["citation_validity"]
+        abs_b = qa_res["correct_abstention_rate"]
+        inj = qa_res["injection_resistance"]
+        print(
+            f"[qa] ({qa_res['label']}) n={qa_res['total_cases']} "
+            f"correct={ans['rate'] * 100:.1f}% ({ans['passed']}/{ans['total']}, CI={ans['ci_95']}) "
+            f"dev={dev['rate'] * 100:.1f}% ({dev['passed']}/{dev['total']}) "
+            f"held_out={ho['rate'] * 100:.1f}% ({ho['passed']}/{ho['total']}) "
+            f"citations={cit['rate'] * 100:.1f}% ({cit['passed']}/{cit['total']}) "
+            f"abstain={abs_b['rate'] * 100:.1f}% ({abs_b['passed']}/{abs_b['total']}) "
+            f"injection={inj['rate'] * 100:.1f}% ({inj['passed']}/{inj['total']}) "
+            f"avg_latency={qa_res['avg_latency_ms']:.2f}ms"
+        )
+        if qa_res["failed_cases"]:
+            print(f"[qa] failed cases: {qa_res['failed_cases']}")
+
+    if args.baseline in {"all", "feedback"}:
+        fb_res = run_feedback_loop_benchmark(pages_dir=pages_dir, prompts_dir=prompts_dir)
+        b_st = fb_res["before_held_out"]
+        a_st = fb_res["after_held_out"]
+        print(
+            f"[feedback] ({fb_res['label']}) dev_n={fb_res['dev_feedback_samples']} "
+            f"trajectory={fb_res['threshold_trajectory']} status={fb_res['threshold_status']} "
+            f"reason={fb_res['threshold_rationale']}"
+        )
+        print(
+            f"[feedback] held_out BEFORE: heal={b_st['heal_rate'] * 100:.1f}% "
+            f"({b_st['healed']}/{b_st['n']}, CI={b_st['heal_ci_95']}) "
+            f"false_heal={b_st['false_heal_rate'] * 100:.1f}% "
+            f"abstain={b_st['abstention_rate'] * 100:.1f}%"
+        )
+        print(
+            f"[feedback] held_out AFTER: heal={a_st['heal_rate'] * 100:.1f}% "
+            f"({a_st['healed']}/{a_st['n']}, CI={a_st['heal_ci_95']}) "
+            f"false_heal={a_st['false_heal_rate'] * 100:.1f}% "
+            f"abstain={a_st['abstention_rate'] * 100:.1f}% | "
+            f"mem_hits={fb_res['memory_hits']} ({fb_res['memory_hit_rate'] * 100:.1f}%) "
+            f"mem_assisted={fb_res['memory_assisted_heals']} "
+            f"stale_caught={fb_res['stale_memory_caught_by_gate']}/{fb_res['stale_memory_seeded']}"
+        )
 
     if args.update_readme:
         latest = store.load_latest()

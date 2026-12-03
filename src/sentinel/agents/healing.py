@@ -525,6 +525,7 @@ class LocatorHealingAgent:
         heal_mode: HealMode = HealMode.SUGGEST_PATCH,
         min_plausibility_score: float = 0.45,
         patches_dir: Path | None = None,
+        use_feedback_memory: bool = False,
     ) -> None:
         self._embedder = embedder or HashEmbedder()
         self._llm = llm
@@ -537,6 +538,7 @@ class LocatorHealingAgent:
         self._heal_mode = heal_mode
         self._min_plausibility = min_plausibility_score
         self._patches_dir = patches_dir
+        self._use_feedback_memory = use_feedback_memory
 
     def heal(self, request: HealRequest, *, page: Page | None = None) -> HealDecision:
         """Rank candidates, enforce the 6-point gate, and emit a patch or review item."""
@@ -571,167 +573,267 @@ class LocatorHealingAgent:
 
         # 2. Extract sanitized, oracle-blind candidates from current DOM
         candidates = extract_dom_candidates(request.current_dom, self._sanitizer)
-        if not candidates:
+        memory_assisted = False
+        memory_gate_result: ValidationGateResult | None = None
+        memory_chosen: DOMCandidate | None = None
+        memory_conf = 0.0
+        rejected_cands: list[RejectedCandidate] = []
+
+        if self._use_feedback_memory and self._knowledge_store is not None:
+            blocklisted = self._knowledge_store.get_blocklisted_memory_locators(
+                original_locator=request.original_locator,
+                page_name=request.page_name,
+            )
+            if blocklisted:
+                filtered = [c for c in candidates if c.synthesized_locator not in blocklisted]
+                if len(filtered) < len(candidates):
+                    self._knowledge_store.record_memory_event("blocklisted_skipped")
+                candidates = filtered
+                if not candidates:
+                    return self._build_abstain_decision(
+                        request=request,
+                        rationale="All extracted candidates were blocklisted by human feedback.",
+                        rejected=[
+                            RejectedCandidate(
+                                locator=loc,
+                                score=0.0,
+                                reason="Blocklisted by previous human rejection",
+                            )
+                            for loc in sorted(blocklisted)[:3]
+                        ],
+                        t0=t0,
+                    )
+
+            accepted_mem = self._knowledge_store.get_accepted_memory_locators(
+                original_locator=request.original_locator,
+                page_name=request.page_name,
+            )
+            valid_mem = [m for m in accepted_mem if m.proposed_locator not in blocklisted]
+            if valid_mem:
+                self._knowledge_store.record_memory_event("hit")
+                for entry in valid_mem:
+                    if page is not None:
+                        mem_gate = self._gate.validate(
+                            page, entry.proposed_locator, request.action_spec
+                        )
+                        if mem_gate.passed:
+                            memory_assisted = True
+                            memory_gate_result = mem_gate
+                            memory_conf = round(max(entry.confidence, 0.90), 4)
+                            memory_chosen = next(
+                                (
+                                    c
+                                    for c in candidates
+                                    if c.synthesized_locator == entry.proposed_locator
+                                ),
+                                DOMCandidate(
+                                    index=len(candidates),
+                                    tag=fp.tag or "button",
+                                    role=fp.role,
+                                    accessible_name=fp.accessible_name,
+                                    text=fp.text,
+                                    neighbors=fp.neighbors,
+                                    synthesized_locator=entry.proposed_locator,
+                                ),
+                            )
+                            self._knowledge_store.record_memory_event("assisted")
+                            break
+                        self._knowledge_store.mark_memory_locator_stale(
+                            original_locator=request.original_locator,
+                            proposed_locator=entry.proposed_locator,
+                            page_name=request.page_name,
+                        )
+                        self._knowledge_store.record_memory_event("stale_dropped")
+                        rejected_cands.append(
+                            RejectedCandidate(
+                                locator=entry.proposed_locator,
+                                score=entry.confidence,
+                                reason="Stale remembered locator dropped by 6-point gate",
+                            )
+                        )
+                        candidates = [
+                            c for c in candidates if c.synthesized_locator != entry.proposed_locator
+                        ]
+
+        if not candidates and not memory_assisted:
             return self._build_abstain_decision(
                 request=request,
                 rationale="No interactive DOM candidates present on page.",
-                rejected=[],
+                rejected=rejected_cands,
                 t0=t0,
             )
 
-        # 3. Score candidates per ranking mode
-        dom_scores = [score_dom_similarity(fp, c) for c in candidates]
-        emb_scores = (
-            score_embedding_similarity(fp, candidates, self._embedder)
-            if self._ranking_mode in {RankingMode.EMBEDDINGS_ONLY, RankingMode.FULL_PIPELINE}
-            else [0.0] * len(candidates)
-        )
+        if memory_assisted and memory_chosen is not None and memory_gate_result is not None:
+            chosen = memory_chosen
+            selected_conf = memory_conf
+            gate_result = memory_gate_result
+            used_llm = False
+            tokens_in = 0
+            tokens_out = 0
+            cost_usd = 0.0
+            model_used = "feedback-memory"
+            prompt_ver = "none"
+            llm_rationale = (
+                "Remembered human-accepted locator passed 6/6 Playwright validation checks."
+            )
+        else:
+            # 3. Score candidates per ranking mode
+            dom_scores = [score_dom_similarity(fp, c) for c in candidates]
+            emb_scores = (
+                score_embedding_similarity(fp, candidates, self._embedder)
+                if self._ranking_mode in {RankingMode.EMBEDDINGS_ONLY, RankingMode.FULL_PIPELINE}
+                else [0.0] * len(candidates)
+            )
 
-        combined: list[tuple[int, float]] = []
-        for idx in range(len(candidates)):
-            if self._ranking_mode == RankingMode.DOM_SIMILARITY_ONLY:
-                score = dom_scores[idx]
-            elif self._ranking_mode == RankingMode.EMBEDDINGS_ONLY:
-                score = emb_scores[idx]
-            else:
-                score = round(0.65 * dom_scores[idx] + 0.35 * emb_scores[idx], 4)
-            combined.append((idx, score))
-        combined.sort(key=lambda pair: pair[1], reverse=True)
+            combined: list[tuple[int, float]] = []
+            for idx in range(len(candidates)):
+                if self._ranking_mode == RankingMode.DOM_SIMILARITY_ONLY:
+                    score = dom_scores[idx]
+                elif self._ranking_mode == RankingMode.EMBEDDINGS_ONLY:
+                    score = emb_scores[idx]
+                else:
+                    score = round(0.65 * dom_scores[idx] + 0.35 * emb_scores[idx], 4)
+                combined.append((idx, score))
+            combined.sort(key=lambda pair: pair[1], reverse=True)
 
-        # 4. Optional LLM rerank over top-3 sanitized candidates in FULL_PIPELINE mode
-        used_llm = False
-        tokens_in = 0
-        tokens_out = 0
-        cost_usd = 0.0
-        model_used = f"heuristic-{self._ranking_mode.value}"
-        prompt_ver = "none"
-        llm_rationale = ""
+            # 4. Optional LLM rerank over top-3 sanitized candidates in FULL_PIPELINE mode
+            used_llm = False
+            tokens_in = 0
+            tokens_out = 0
+            cost_usd = 0.0
+            model_used = f"heuristic-{self._ranking_mode.value}"
+            prompt_ver = "none"
+            llm_rationale = ""
 
-        top_indices = [idx for idx, _ in combined[:3]]
-        selected_idx = combined[0][0]
-        selected_conf = combined[0][1]
+            top_indices = [idx for idx, _ in combined[:3]]
+            selected_idx = combined[0][0]
+            selected_conf = combined[0][1]
 
-        if (
-            self._ranking_mode == RankingMode.FULL_PIPELINE
-            and self._llm is not None
-            and selected_conf >= self._min_plausibility
-        ):
-            template = load_prompt(self._prompts_dir, "heal_v1")
-            cand_lines = [
-                self._sanitizer.wrap_untrusted(
-                    f"candidate_{idx}",
-                    (
-                        f"index={idx} locator={candidates[idx].synthesized_locator} "
-                        f"tag={candidates[idx].tag} role={candidates[idx].role} "
-                        f"name={candidates[idx].accessible_name} "
-                        f"attrs={candidates[idx].attributes}"
-                    ),
-                    max_chars=500,
+            if (
+                self._ranking_mode == RankingMode.FULL_PIPELINE
+                and self._llm is not None
+                and selected_conf >= self._min_plausibility
+            ):
+                template = load_prompt(self._prompts_dir, "heal_v1")
+                cand_lines = [
+                    self._sanitizer.wrap_untrusted(
+                        f"candidate_{idx}",
+                        (
+                            f"index={idx} locator={candidates[idx].synthesized_locator} "
+                            f"tag={candidates[idx].tag} role={candidates[idx].role} "
+                            f"name={candidates[idx].accessible_name} "
+                            f"attrs={candidates[idx].attributes}"
+                        ),
+                        max_chars=500,
+                    )
+                    for idx in top_indices
+                ]
+                sys_p, user_p = template.render(
+                    original_locator=request.original_locator,
+                    fingerprint_summary=_fingerprint_to_text(fp),
+                    candidates_block="\n".join(cand_lines),
                 )
-                for idx in top_indices
-            ]
-            sys_p, user_p = template.render(
-                original_locator=request.original_locator,
-                fingerprint_summary=_fingerprint_to_text(fp),
-                candidates_block="\n".join(cand_lines),
-            )
-            req = LLMRequest(
-                prompt_version=template.version,
-                system_prompt=sys_p,
-                user_prompt=user_p,
-                temperature=0.0,
-            )
-            try:
-                rerank, resp = self._llm.complete_structured(req, LLMHealRerankOutput)
-                used_llm = True
-                tokens_in = resp.tokens_in
-                tokens_out = resp.tokens_out
-                cost_usd = resp.cost_usd
-                model_used = resp.model
-                prompt_ver = template.version
-                llm_rationale = rerank.rationale
-                if rerank.selected_index is not None and 0 <= rerank.selected_index < len(
-                    candidates
-                ):
-                    selected_idx = rerank.selected_index
-                    selected_conf = rerank.confidence
-                elif rerank.selected_index is None:
-                    selected_conf = min(selected_conf, rerank.confidence)
-            except Exception as exc:
-                llm_rationale = f"LLM rerank rejected ({exc}); falling back to heuristic ranking"
+                req = LLMRequest(
+                    prompt_version=template.version,
+                    system_prompt=sys_p,
+                    user_prompt=user_p,
+                    temperature=0.0,
+                )
+                try:
+                    rerank, resp = self._llm.complete_structured(req, LLMHealRerankOutput)
+                    used_llm = True
+                    tokens_in = resp.tokens_in
+                    tokens_out = resp.tokens_out
+                    cost_usd = resp.cost_usd
+                    model_used = resp.model
+                    prompt_ver = template.version
+                    llm_rationale = rerank.rationale
+                    if rerank.selected_index is not None and 0 <= rerank.selected_index < len(
+                        candidates
+                    ):
+                        selected_idx = rerank.selected_index
+                        selected_conf = rerank.confidence
+                    elif rerank.selected_index is None:
+                        selected_conf = min(selected_conf, rerank.confidence)
+                except Exception as exc:
+                    llm_rationale = (
+                        f"LLM rerank rejected ({exc}); falling back to heuristic ranking"
+                    )
 
-        chosen = candidates[selected_idx]
-        if selected_conf < self._min_plausibility:
-            rejected = [
+            chosen = candidates[selected_idx]
+            if selected_conf < self._min_plausibility:
+                rejected = [
+                    RejectedCandidate(
+                        locator=candidates[idx].synthesized_locator,
+                        score=score,
+                        reason=(
+                            f"Below plausibility floor ({score:.2f} < {self._min_plausibility:.2f})"
+                        ),
+                    )
+                    for idx, score in combined[:3]
+                ]
+                return self._build_abstain_decision(
+                    request=request,
+                    rationale=(
+                        f"Top candidate {chosen.synthesized_locator!r} scored {selected_conf:.2f} "
+                        f"below plausibility floor {self._min_plausibility:.2f}; element removed."
+                    ),
+                    rejected=rejected_cands + rejected,
+                    t0=t0,
+                    model_used=model_used,
+                    prompt_ver=prompt_ver,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    cost_usd=cost_usd,
+                )
+
+            # 5. Mandatory 6-point deterministic Playwright validation gate
+            if page is not None:
+                gate_result = self._gate.validate(
+                    page, chosen.synthesized_locator, request.action_spec
+                )
+            else:
+                gate_result = ValidationGateResult(
+                    checks=[
+                        ValidationCheckResult(
+                            name="unique_match",
+                            passed=False,
+                            detail="No live Playwright page supplied for validation gate",
+                        )
+                    ],
+                    passed=False,
+                    rejection_reasons=["No live Playwright page supplied for validation gate"],
+                )
+
+            rejected_cands.extend(
                 RejectedCandidate(
                     locator=candidates[idx].synthesized_locator,
                     score=score,
-                    reason=(
-                        f"Below plausibility floor ({score:.2f} < {self._min_plausibility:.2f})"
-                    ),
+                    reason="Lower-ranked candidate"
+                    if idx != selected_idx
+                    else "Failed validation gate",
                 )
-                for idx, score in combined[:3]
-            ]
-            return self._build_abstain_decision(
-                request=request,
-                rationale=(
-                    f"Top candidate {chosen.synthesized_locator!r} scored {selected_conf:.2f} "
-                    f"below plausibility floor {self._min_plausibility:.2f}; element removed."
-                ),
-                rejected=rejected,
-                t0=t0,
-                model_used=model_used,
-                prompt_ver=prompt_ver,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-                cost_usd=cost_usd,
+                for idx, score in combined[:4]
+                if idx != selected_idx or not gate_result.passed
             )
 
-        # 5. Mandatory 6-point deterministic Playwright validation gate
-        if page is not None:
-            gate_result = self._gate.validate(page, chosen.synthesized_locator, request.action_spec)
-        else:
-            gate_result = ValidationGateResult(
-                checks=[
-                    ValidationCheckResult(
-                        name="unique_match",
-                        passed=False,
-                        detail="No live Playwright page supplied for validation gate",
-                    )
-                ],
-                passed=False,
-                rejection_reasons=["No live Playwright page supplied for validation gate"],
-            )
-
-        rejected_cands = [
-            RejectedCandidate(
-                locator=candidates[idx].synthesized_locator,
-                score=score,
-                reason="Lower-ranked candidate"
-                if idx != selected_idx
-                else "Failed validation gate",
-            )
-            for idx, score in combined[:4]
-            if idx != selected_idx or not gate_result.passed
-        ]
-
-        if not gate_result.passed:
-            return self._build_abstain_decision(
-                request=request,
-                rationale=(
-                    f"Validation gate rejected {chosen.synthesized_locator!r}: "
-                    + "; ".join(gate_result.rejection_reasons)
-                ),
-                rejected=rejected_cands,
-                gate_result=gate_result,
-                confidence=selected_conf,
-                t0=t0,
-                model_used=model_used,
-                prompt_ver=prompt_ver,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-                cost_usd=cost_usd,
-            )
+            if not gate_result.passed:
+                return self._build_abstain_decision(
+                    request=request,
+                    rationale=(
+                        f"Validation gate rejected {chosen.synthesized_locator!r}: "
+                        + "; ".join(gate_result.rejection_reasons)
+                    ),
+                    rejected=rejected_cands,
+                    gate_result=gate_result,
+                    confidence=selected_conf,
+                    t0=t0,
+                    model_used=model_used,
+                    prompt_ver=prompt_ver,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    cost_usd=cost_usd,
+                )
 
         # 6. Gate passed: check confidence threshold & safety mode (never silently overwrite!)
         patch_text = generate_git_diff_patch(
@@ -798,7 +900,11 @@ class LocatorHealingAgent:
             confidence=round(selected_conf, 4),
             validation_results=gate_result,
             recommendation=recommendation,
-            model=model_used if used_llm else f"heuristic-{self._ranking_mode.value}",
+            model=(
+                model_used
+                if (used_llm or memory_assisted)
+                else f"heuristic-{self._ranking_mode.value}"
+            ),
             prompt_version=prompt_ver,
             tokens_in=tokens_in,
             tokens_out=tokens_out,

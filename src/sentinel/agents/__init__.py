@@ -12,6 +12,11 @@ from sentinel.agents.event_plugin import (
     EventEvidenceStatus,
     SimulatedEventEvidenceProvider,
 )
+from sentinel.agents.feedback import (
+    FeedbackLoopManager,
+    HumanFeedbackInput,
+    ThresholdEvaluationResult,
+)
 from sentinel.agents.healing import (
     DOMCandidate,
     HealRequest,
@@ -61,8 +66,10 @@ __all__ = [
     "EventEvidenceProvider",
     "EventEvidenceStatus",
     "FailureTriageAgent",
+    "FeedbackLoopManager",
     "GeneratedTestCase",
     "HealRequest",
+    "HumanFeedbackInput",
     "KafkaEventEvidenceProvider",
     "KafkaMessageEnvelope",
     "KafkaOrderEvent",
@@ -85,6 +92,7 @@ __all__ = [
     "TestGenerationAgent",
     "TestHistoryRecord",
     "TestValidationOutcome",
+    "ThresholdEvaluationResult",
     "TriageInput",
     "UserStoryInput",
     "compute_flip_rate",

@@ -190,6 +190,44 @@
           "legendFormat": "{{rule_id}}"
         }
       ]
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "MCP Calls & Weekly Report Generations",
+      "gridPos": { "x": 0, "y": 30, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sentinel_mcp_calls_total",
+          "legendFormat": "{{tool}} ({{status}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sentinel_reports_generated_total",
+          "legendFormat": "report={{format}} ({{status}})"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Human Feedback Decisions & Memory Outcomes",
+      "gridPos": { "x": 12, "y": 30, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sentinel_feedback_decisions_total",
+          "legendFormat": "{{action}} ({{target_type}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sentinel_memory_hits_total",
+          "legendFormat": "memory={{outcome}}"
+        }
+      ]
     }
   ]
 }

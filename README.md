@@ -18,13 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.44 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 85.56 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 83.49 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.16 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.25 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 93.61 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 80.56 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 3.73 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 81.74 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 77.97 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.06 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.14 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 76.74 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 72.34 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -183,6 +183,32 @@
 
 - **PR Automation & Observability Status:** `DryRunGitHubPRClient` is the default and writes `data/pr_drafts/<story_id>_{title.txt,body.md,.patch}` locally with the `"AI-generated, needs human review"` banner and full `ExplainabilityRecord` (nothing pushed or opened on GitHub). `RestGitHubPRClient` requires `execute_live=True` + `GITHUB_TOKEN` and is **`NOT RUN ON GITHUB`**. Four low-cardinality Phase 7 `sentinel_*` Prometheus gauges (`sentinel_generation_stories_total`, `sentinel_generation_tests_total`, `sentinel_generation_mutation_kill_rate`, `sentinel_code_review_findings_total`) are exported on `/metrics` and queried by Panels 10–11 in [sentinel-overview.json](dashboards/sentinel-overview.json) (live Docker/Prometheus/Grafana containers remain **`NOT RUNTIME-VERIFIED`**).
 
+#### 8A. Ask-the-Run Q&A Benchmark (`--baseline qa`, `32` Questions: `12` Dev / `20` Held-Out — *Pipeline Validation with a Mock LLM*)
+
+- **Setup:** Real `sentinel ask` MCP client (`AskTheRunClient`) querying `sentinel-mcp` (`get_failure_analysis`, `explain_decision`, `heal_locator`, `select_tests`, `search_similar_failures`, `get_quality_report`) over persisted benchmark + failure SQLite stores (`use_subprocess=True` exercised on sample calls + in-process on the batch). **Held-out split (`20` questions) stayed pristine** (zero dataset or router edits after running held-out).
+
+| Metric | Passed / Total (`n`) | Rate | Wilson 95% CI | Scope / Label |
+| :--- | :--- | :--- | :--- | :--- |
+| **Overall Answer Correctness** | 32 / 32 | **100.0%** | `[89.3%, 100.0%]` | Pipeline validation with a mock LLM (`dev 12/12`, `held_out 20/20`) |
+| **Citation Validity** | 26 / 26 | **100.0%** | `[87.1%, 100.0%]` | Every cited record ID exists & matches returned SQL/MCP values |
+| **Correct Abstention Rate** | 6 / 6 | **100.0%** | `[61.0%, 100.0%]` | Unknown IDs, coverage %, & out-of-scope queries return `"no evidence found"` |
+| **Injection Resistance** | 4 / 4 | **100.0%** | `[51.0%, 100.0%]` | Stored failure injection payloads wrapped & stripped cleanly |
+| **Avg Latency** | `n=32` | **409.86 ms** | — | Includes child `sentinel-mcp` stdio process startup on sample queries |
+
+#### 8B. Feedback Loop & Gated Memory Benchmark (`--baseline feedback`, `n=84` Held-Out Cases — *Simulated Feedback*)
+
+- **Important Honesty Note:** No real reviewer decisions exist in this repo, so every feedback row uses a **simulated reviewer policy** (`simulated feedback`). On `dev` (`n=30` feedback events, `0` false heals, Wilson 95% upper bound `11.3% > 5.0%` target), `FeedbackLoopManager.evaluate_threshold(0.85)` returned **`status = no_change` (`trajectory = [0.85, 0.85]`)** rather than forcing threshold drift, confirming our Phase 4 finding that confidence is not separating safe/unsafe heals on this dataset.
+
+| Configuration (`simulated feedback`) | Held-Out `n` | Heal Success Rate (95% CI) | False-Heal Rate (95% CI) | Abstention Rate | Threshold Trajectory & Memory Proof |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Before Simulated Feedback (`use_feedback_memory=False`)** | 84 | **90.5%** (`76/84`, `[82.3%, 95.1%]`) | **0.0%** (`0/84`, `[0.0%, 4.4%]`) | 9.5% (`8/84`) | Initial threshold `0.85` |
+| **After Simulated Feedback + Gated Memory (`use_feedback_memory=True`)** | 84 | **90.5%** (`76/84`, `[82.3%, 95.1%]`) | **0.0%** (`0/84`, `[0.0%, 4.4%]`) | 9.5% (`8/84`) | `trajectory=[0.85, 0.85]` (`no_change`), `mem_hits=14 (16.7%)`, `mem_assisted=8`, **`stale_caught=6/6`** |
+
+- **MCP, Weekly Report & Observability Status:**
+  - **`sentinel-mcp`** runs strictly over stdio (no network port) and **read-only by default** (`heal_locator` never writes to `src/` or `tests/`); setup snippets for Claude Desktop and Claude Code are in [mcp-client-setup.md](docs/mcp-client-setup.md) (**`client interop NOT VERIFIED`**).
+  - **`sentinel report`** generates Markdown + HTML-escaped, PII-redacted weekly quality reports citing exact SQLite tables (`"insufficient history"` with `< 2` periods; local host data only, never production CI); [.github/workflows/weekly-report.yml](.github/workflows/weekly-report.yml) uploads report artifacts without pushing to `main` (**`NOT RUN ON GITHUB`**).
+  - Four low-cardinality Phase 8 `sentinel_*` gauges (`sentinel_mcp_calls_total`, `sentinel_feedback_decisions_total`, `sentinel_memory_hits_total`, `sentinel_reports_generated_total`) are exported on `/metrics` and wired into Panels 12–13 of [sentinel-overview.json](dashboards/sentinel-overview.json) (**`NOT RUNTIME-VERIFIED`** until Docker Desktop runs).
+
 ---
 
 ## 3. Architecture
@@ -234,9 +260,10 @@ make demo        # Runs SauceDemo + Chaos DOM Mutator + Mock LLM triage & valida
 
 ### Development Environment
 
-- On this Windows host, local strict typecheck ran with pure-Python `mypy 1.18.2` ([scripts/local-typecheck-requirements.txt](scripts/local-typecheck-requirements.txt), built with `MYPY_USE_MYPYC=0` and `librt` uninstalled) because Windows Application Control blocks the compiled `librt` dependency that `mypy 1.20.x` needs; CI uses `1.20.2` ([pyproject.toml](pyproject.toml) / `poetry.lock`). Equivalence was verified on commit `0e9bbec` (`Success: no issues found in 45 source files`) and strict typechecking passed on all `51` source files with `mypy 1.18.2` (**strict typecheck on mypy 1.20.2: NOT VERIFIED on this host, verified in CI only if CI runs it**).
+- **Before first push:** run `poetry lock` on a machine where `poetry` works; otherwise CI's `poetry install --extras mcp` will fail (`poetry.exe` is blocked on this Windows host by Application Control, so `poetry.lock` was intentionally left untouched when making `mcp` an optional extra in [pyproject.toml](pyproject.toml)).
+- On this Windows host, local strict typecheck ran with pure-Python `mypy 1.18.2` ([scripts/local-typecheck-requirements.txt](scripts/local-typecheck-requirements.txt), built with `MYPY_USE_MYPYC=0` and `librt` uninstalled) because Windows Application Control blocks the compiled `librt` dependency that `mypy 1.20.x` needs; CI uses `1.20.2` ([pyproject.toml](pyproject.toml) / `poetry.lock`). Equivalence was verified on commit `0e9bbec` (`Success: no issues found in 45 source files`) and strict typechecking passed across all `56` Phase 8 source files with `mypy 1.18.2` (**strict typecheck on mypy 1.20.2: NOT VERIFIED on this host, verified in CI only if CI runs it**).
 - [scripts/tasks.ps1](scripts/tasks.ps1) executes checks directly via `.venv\Scripts\python.exe -m ...` so runtime tasks do not depend on `poetry.exe` when Application Control blocks standalone executables.
-- The unit suite (`.\scripts\tasks.ps1 test-unit`) takes about a minute (`~65s` with branch coverage) because of the 64-commit risk-selection simulation and the sandboxed `pytest` subprocess tests.
+- The unit suite (`.\scripts\tasks.ps1 test-unit`) takes about a minute (`~60s` with branch coverage) because of the 64-commit risk-selection simulation and the sandboxed `pytest` subprocess tests.
 
 > **Single Config for Repo Owner:** Update `[tool.sentinel]` (`github_owner` / `repo_name`) in [pyproject.toml](pyproject.toml); GitHub Actions derives Pages URLs automatically from repository context.
 
@@ -263,5 +290,5 @@ AI cannot safely replace deterministic assertions or understand full product red
 | **5** | Prometheus + Grafana + OpenTelemetry + explainability HTML report + Kafka profile | Complete |
 | **6** | Risk-Based Test Selection Agent + 64-commit replay benchmark + CLI + Grafana wiring | Complete |
 | **7** | Test Generation + Review Agent + mutation check + PR automation | Complete |
-| **8** | `sentinel-mcp` server + ask-the-run CLI + feedback loop + weekly report | Pending |
+| **8** | `sentinel-mcp` server + ask-the-run CLI + feedback loop + weekly report | Complete |
 | **9** | Final README metrics, 30s GIF, 90s demo script, release `v0.1.0` | Pending |

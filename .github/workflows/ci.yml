@@ -27,7 +27,7 @@ jobs:
         run: pip install "poetry>=1.8,<2.2"
 
       - name: Install dependencies
-        run: poetry install
+        run: poetry install --extras mcp
 
       - name: Ruff lint & format check
         run: |

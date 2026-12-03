@@ -21,7 +21,7 @@ uvicorn = { version = "^0.32", extras = ["standard"] }
 langgraph = "^0.2"
 anthropic = "^0.40"
 httpx = "^0.28"
-mcp = "^1.2"
+mcp = { version = "^1.2", optional = true }
 prometheus-client = "^0.21"
 opentelemetry-api = "^1.28"
 opentelemetry-sdk = "^1.28"
@@ -34,9 +34,11 @@ confluent-kafka = { version = "^2.6", optional = true }
 [tool.poetry.extras]
 postgres = ["psycopg"]
 kafka = ["confluent-kafka"]
+mcp = ["mcp"]
 
 [tool.poetry.scripts]
 sentinel = "sentinel.cli:main"
+sentinel-mcp = "sentinel.mcp.server:main"
 
 [tool.poetry.group.embeddings]
 optional = true

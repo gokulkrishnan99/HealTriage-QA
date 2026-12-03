@@ -282,6 +282,8 @@ def run_healing_baseline(
     confidence_threshold: float = 0.85,
     split_filter: Literal["all", "dev", "held_out"] = "all",
     is_wrong_llm_test: bool = False,
+    knowledge_store: KnowledgeStore | None = None,
+    use_feedback_memory: bool = False,
 ) -> BaselineSummary:
     """Execute a healing baseline across offline replay pages in headless Chromium."""
     selected_cases = [c for c in cases if split_filter == "all" or c.split == split_filter]
@@ -306,7 +308,7 @@ def run_healing_baseline(
         sync_playwright() as pw,
     ):
         tmp_path = Path(tmp_dir)
-        store = KnowledgeStore(
+        store = knowledge_store or KnowledgeStore(
             db_path=tmp_path / "heal_bench.db",
             index_path=tmp_path / "heal_bench.faiss",
             embedder=embedder,
@@ -321,6 +323,7 @@ def run_healing_baseline(
             ranking_mode=ranking_mode,
             confidence_threshold=confidence_threshold,
             patches_dir=tmp_path / "patches",
+            use_feedback_memory=use_feedback_memory,
         )
 
         browser = pw.chromium.launch(headless=True)
