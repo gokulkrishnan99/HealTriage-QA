@@ -18,6 +18,7 @@ from sentinel.agents.event_plugin import (
 )
 from sentinel.engine.artifacts import NetworkFailureRecord
 from sentinel.knowledge.store import KnowledgeStore
+from sentinel.llm.anthropic_adapter import CostCapExceededError
 from sentinel.llm.base import LLMAdapter, LLMRequest
 from sentinel.llm.prompts import load_prompt
 from sentinel.models import (
@@ -456,6 +457,8 @@ class FailureTriageAgent:
                 final_confidence = llm_out.confidence
                 final_why = f"{rule_eval.reason}; LLM resolution: {llm_out.rationale}"
                 final_action = llm_out.recommended_action
+            except CostCapExceededError:
+                raise
             except Exception as exc:
                 final_why = (
                     f"{rule_eval.reason}; LLM fallback rejected ({exc}); abstaining/defaulting"

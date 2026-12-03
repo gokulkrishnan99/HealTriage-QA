@@ -30,7 +30,10 @@ def create_llm_adapter(
         return MockLLMAdapter(behavior=mock_behavior, wrong_rate=mock_wrong_rate)
 
     if settings.llm_provider == LLMProvider.ANTHROPIC:
-        return AnthropicLLMAdapter(model_name=settings.anthropic_model)
+        return AnthropicLLMAdapter(
+            model_name=settings.anthropic_model,
+            max_cost_usd=settings.max_cost_usd,
+        )
 
     if settings.llm_provider == LLMProvider.OLLAMA:
         return OllamaLLMAdapter(

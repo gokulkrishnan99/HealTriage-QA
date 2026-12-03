@@ -17,7 +17,11 @@ from benchmarks.baselines.healing_baselines import (
     run_paired_live_and_replay_healing,
 )
 from benchmarks.baselines.no_ai_retry import run_no_ai_retry_baseline
-from benchmarks.baselines.qa_baselines import run_qa_benchmark
+from benchmarks.baselines.qa_baselines import (
+    run_qa_benchmark,
+    run_qa_paraphrased_benchmark,
+)
+from benchmarks.baselines.real_model_baselines import run_real_model_benchmarks
 from benchmarks.baselines.risk_baselines import (
     run_all_phase6_risk_baselines,
     run_shifted_phase6_risk_baselines,
@@ -126,9 +130,21 @@ def main(argv: list[str] | None = None) -> int:
             "generation",
             "review",
             "qa",
+            "qa-paraphrased",
             "feedback",
         ],
         help="Baseline group to execute (default: all)",
+    )
+    parser.add_argument(
+        "--real-model",
+        action="store_true",
+        default=False,
+        help="Explicit opt-in flag to run real Anthropic evaluations (never run by default)",
+    )
+    parser.add_argument(
+        "--real-model-id",
+        default="claude-3-5-haiku-latest",
+        help="Exact Anthropic model ID verified loudly before executing",
     )
     parser.add_argument(
         "--update-readme",
@@ -399,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         inj = qa_res["injection_resistance"]
         print(
             f"[qa] ({qa_res['label']}) n={qa_res['total_cases']} "
+            f"template_matches={qa_res['router_template_matches']}/{qa_res['total_cases']} "
             f"correct={ans['rate'] * 100:.1f}% ({ans['passed']}/{ans['total']}, CI={ans['ci_95']}) "
             f"dev={dev['rate'] * 100:.1f}% ({dev['passed']}/{dev['total']}) "
             f"held_out={ho['rate'] * 100:.1f}% ({ho['passed']}/{ho['total']}) "
@@ -409,6 +426,27 @@ def main(argv: list[str] | None = None) -> int:
         )
         if qa_res["failed_cases"]:
             print(f"[qa] failed cases: {qa_res['failed_cases']}")
+
+    if args.baseline in {"all", "qa", "qa-paraphrased"}:
+        qp_res = run_qa_paraphrased_benchmark()
+        ov = qp_res["overall"]
+        pa = qp_res["paraphrased_answerable"]
+        un = qp_res["unanswerable_abstention"]
+        ci_p = qp_res["citation_validity"]
+        print(
+            f"[qa-paraphrased] ({qp_res['label']}) n={qp_res['total_cases']} "
+            f"overall={ov['rate'] * 100:.1f}% ({ov['passed']}/{ov['total']}, CI={ov['ci_95']}) "
+            f"answerable={pa['rate'] * 100:.1f}% ({pa['passed']}/{pa['total']}, "
+            f"CI={pa['ci_95']}) "
+            f"unanswerable_abstain={un['rate'] * 100:.1f}% ({un['passed']}/{un['total']}, "
+            f"CI={un['ci_95']}) "
+            f"citations={ci_p['rate'] * 100:.1f}% ({ci_p['passed']}/{ci_p['total']}) "
+            f"avg_latency={qp_res['avg_latency_ms']:.2f}ms"
+        )
+        if qp_res["failed_cases"]:
+            print(
+                f"[qa-paraphrased] failed cases: {[f['case_id'] for f in qp_res['failed_cases']]}"
+            )
 
     if args.baseline in {"all", "feedback"}:
         fb_res = run_feedback_loop_benchmark(pages_dir=pages_dir, prompts_dir=prompts_dir)
@@ -434,6 +472,13 @@ def main(argv: list[str] | None = None) -> int:
             f"mem_assisted={fb_res['memory_assisted_heals']} "
             f"stale_caught={fb_res['stale_memory_caught_by_gate']}/{fb_res['stale_memory_seeded']}"
         )
+
+    if args.real_model:
+        rm_res = run_real_model_benchmarks(
+            repo_root=REPO_ROOT,
+            model_name=str(args.real_model_id),
+        )
+        print(f"[real-model] {rm_res}")
 
     if args.update_readme:
         latest = store.load_latest()

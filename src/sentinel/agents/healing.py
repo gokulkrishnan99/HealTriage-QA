@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from sentinel.knowledge.embeddings import EmbeddingBackend, HashEmbedder
 from sentinel.knowledge.store import KnowledgeStore
+from sentinel.llm.anthropic_adapter import CostCapExceededError
 from sentinel.llm.base import LLMAdapter, LLMRequest
 from sentinel.llm.prompts import load_prompt
 from sentinel.models import (
@@ -755,6 +756,8 @@ class LocatorHealingAgent:
                         selected_conf = rerank.confidence
                     elif rerank.selected_index is None:
                         selected_conf = min(selected_conf, rerank.confidence)
+                except CostCapExceededError:
+                    raise
                 except Exception as exc:
                     llm_rationale = (
                         f"LLM rerank rejected ({exc}); falling back to heuristic ranking"

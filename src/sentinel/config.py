@@ -66,6 +66,7 @@ class SentinelSettings(BaseModel):
     redact_pii: bool = True
     otel_endpoint: str | None = None
     kafka_bootstrap_servers: str | None = None
+    max_cost_usd: float = Field(default=5.0, gt=0.0)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> SentinelSettings:
@@ -79,6 +80,7 @@ class SentinelSettings(BaseModel):
         vec_raw = source.get("SENTINEL_VECTOR_BACKEND")
         otel_raw = source.get("OTEL_EXPORTER_OTLP_ENDPOINT")
         kafka_raw = source.get("KAFKA_BOOTSTRAP_SERVERS")
+        max_cost_raw = source.get("SENTINEL_MAX_COST_USD")
 
         return cls(
             llm_provider=LLMProvider(provider_raw.strip().lower())
@@ -99,6 +101,7 @@ class SentinelSettings(BaseModel):
             kafka_bootstrap_servers=(
                 kafka_raw.strip() if kafka_raw and kafka_raw.strip() else None
             ),
+            max_cost_usd=float(max_cost_raw) if max_cost_raw else defaults.max_cost_usd,
         )
 
 

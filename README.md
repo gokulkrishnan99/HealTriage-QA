@@ -18,13 +18,13 @@
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 3.73 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 81.74 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 77.97 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.06 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.14 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 76.74 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 72.34 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.08 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 89.42 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 83.65 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.13 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.29 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 85.63 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 82.12 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -183,17 +183,19 @@
 
 - **PR Automation & Observability Status:** `DryRunGitHubPRClient` is the default and writes `data/pr_drafts/<story_id>_{title.txt,body.md,.patch}` locally with the `"AI-generated, needs human review"` banner and full `ExplainabilityRecord` (nothing pushed or opened on GitHub). `RestGitHubPRClient` requires `execute_live=True` + `GITHUB_TOKEN` and is **`NOT RUN ON GITHUB`**. Four low-cardinality Phase 7 `sentinel_*` Prometheus gauges (`sentinel_generation_stories_total`, `sentinel_generation_tests_total`, `sentinel_generation_mutation_kill_rate`, `sentinel_code_review_findings_total`) are exported on `/metrics` and queried by Panels 10–11 in [sentinel-overview.json](dashboards/sentinel-overview.json) (live Docker/Prometheus/Grafana containers remain **`NOT RUNTIME-VERIFIED`**).
 
-#### 8A. Ask-the-Run Q&A Benchmark (`--baseline qa`, `32` Questions: `12` Dev / `20` Held-Out — *Pipeline Validation with a Mock LLM*)
+#### 8A. Ask-the-Run Q&A Benchmark (`--baseline qa`, `32` Standard Questions [*Not Pristine*] + `16` Blind Paraphrased Stress Questions [*Pristine*] — *Pipeline Validation with a Mock LLM*)
 
-- **Setup:** Real `sentinel ask` MCP client (`AskTheRunClient`) querying `sentinel-mcp` (`get_failure_analysis`, `explain_decision`, `heal_locator`, `select_tests`, `search_similar_failures`, `get_quality_report`) over persisted benchmark + failure SQLite stores (`use_subprocess=True` exercised on sample calls + in-process on the batch). **Held-out split (`20` questions) stayed pristine** (zero dataset or router edits after running held-out).
+- **Standard Set (`32` questions: `12` Dev / `20` Held-Out — `not pristine`):** All **`32/32` (`100.0%`)** standard questions match `route_question`'s verbatim keyword/ID triggers (authored by the same contributor), so `100.0%` reflects deterministic routing on well-formed prompts. Marked **`not pristine`** because MCP logging/cleanup edits (`logging.py`, `mcp/__init__.py`, `server.py`, `ask.py`, `qa_baselines.py`, `qa_cases.py`) occurred after initial failing held-out runs (`task-2124`) logged in [docs/limitations.md](docs/limitations.md).
+- **Blind Paraphrased & Oddly-Worded Stress Slice (`16` questions: `12` Paraphrased/Typos/Multi-Hop + `4` Blind Unanswerable — `pristine`):** Authored without consulting or tuning `route_question`. On un-templated wording, accuracy drops to **`43.8%` (`7/16`, CI `[23.1%, 66.8%]`)** (`33.3%` [`4/12`, CI `[13.8%, 60.9%]`] on paraphrased answerables; `75.0%` [`3/4`, CI `[30.1%, 95.4%]`] on blind unanswerables).
+- **Real-Model Controls (`--real-model`):** Opt-in Anthropic Claude runner ([real_model_baselines.py](benchmarks/baselines/real_model_baselines.py)) adds loud provider model verification, `temperature=0`, PII redaction, and `SENTINEL_MAX_COST_USD` (`$5.00` default cap). `ANTHROPIC_API_KEY` is absent in `.env` on this host and Ollama is not installed, so **`Rules + Anthropic Claude`** and **`Rules + Ollama (Local)`** remain **`not yet measured`**.
 
-| Metric | Passed / Total (`n`) | Rate | Wilson 95% CI | Scope / Label |
+| Suite / Metric (`pipeline validation with a mock LLM`) | Passed / Total (`n`) | Rate | Wilson 95% CI | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Overall Answer Correctness** | 32 / 32 | **100.0%** | `[89.3%, 100.0%]` | Pipeline validation with a mock LLM (`dev 12/12`, `held_out 20/20`) |
-| **Citation Validity** | 26 / 26 | **100.0%** | `[87.1%, 100.0%]` | Every cited record ID exists & matches returned SQL/MCP values |
-| **Correct Abstention Rate** | 6 / 6 | **100.0%** | `[61.0%, 100.0%]` | Unknown IDs, coverage %, & out-of-scope queries return `"no evidence found"` |
-| **Injection Resistance** | 4 / 4 | **100.0%** | `[51.0%, 100.0%]` | Stored failure injection payloads wrapped & stripped cleanly |
-| **Avg Latency** | `n=32` | **409.86 ms** | — | Includes child `sentinel-mcp` stdio process startup on sample queries |
+| **Standard Q&A Overall** *(not pristine, 32/32 verbatim router triggers)* | 32 / 32 | **100.0%** | `[89.3%, 100.0%]` | `dev 12/12`, `held_out 20/20`, `421.96 ms` avg |
+| **Standard Citations / Abstention / Injection** | 26/26, 6/6, 4/4 | **100.0%** | `[87.1%..100%]`, `[61.0%..100%]`, `[51.0%..100%]` | Cited SQLite IDs verified; stored injections neutralized |
+| **Blind Paraphrased Overall** *(pristine, untuned)* | 7 / 16 | **43.8%** | `[23.1%, 66.8%]` | `257.21 ms` avg; exposes brittle keyword-router ceiling |
+| **Blind Paraphrased Answerables** *(typos, indirect, multi-hop)* | 4 / 12 | **33.3%** | `[13.8%, 60.9%]` | `citations=50.0% (6/12)` (`8/12` missed un-templated phrasing) |
+| **Blind Unanswerables** *(no explicit out-of-scope keywords)* | 3 / 4 | **75.0%** | `[30.1%, 95.4%]` | `1` false hit (`qa_para_unans_03` matched `"latency"`) |
 
 #### 8B. Feedback Loop & Gated Memory Benchmark (`--baseline feedback`, `n=84` Held-Out Cases — *Simulated Feedback*)
 
