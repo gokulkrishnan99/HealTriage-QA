@@ -44,9 +44,9 @@ Run from the repository root (`sentinel-ai-qa`):
 ```powershell
 # Inspect remotes first; add or update origin to match your GitHub handle
 git remote -v
-git remote add origin https://github.com/<your-username>/sentinel-ai-qa.git
+git remote add origin https://github.com/gokulkrishnan99/sentinel-ai-qa.git
 # Or, if origin already exists:
-git remote set-url origin https://github.com/<your-username>/sentinel-ai-qa.git
+git remote set-url origin https://github.com/gokulkrishnan99/sentinel-ai-qa.git
 
 # Push ONLY master and the annotated v0.1.0 tag — NEVER run `git push --all`
 git push -u origin master
@@ -74,5 +74,5 @@ git push origin v0.1.0
   - Read the exact file/line in the Actions log, fix the type annotation cleanly in `src/sentinel/` (never add `# type: ignore`), verify locally, and push the follow-up commit.
 - **Issue: `playwright install chromium` or OS shared library missing on runner:**
   - Check the `Install Playwright Chromium for offline replay benchmarks` step log; re-run the failed job in GitHub Actions if apt/CDN had a transient hiccup.
-- **Issue: `git clone` URL in `README.md` or badge looks wrong:**
-  - Replace `<your-username>` in `README.md` / `CONTRIBUTING.md` with your actual GitHub username. Relative workflow badge links (`../../actions/workflows/ci.yml/badge.svg`) resolve automatically once pushed.
+- **Issue: `git clone` URL or badge looks wrong:**
+  - Confirm `github_owner` / `repo_name` in `[tool.sentinel]` (`pyproject.toml`) matches `gokulkrishnan99/sentinel-ai-qa`.

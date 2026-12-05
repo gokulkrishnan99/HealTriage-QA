@@ -8,16 +8,16 @@
 
 1. **Pure NumPy Exact Inner-Product Index (`NumpyFlatIPIndex`):**
    - Implement `VectorIndexBackend` Protocol in `src/sentinel/knowledge/store.py` with `NumpyFlatIPIndex` computing exact inner products (`matrix @ query.T`) on L2-normalized `float32` vectors and persisting to `.npz`.
-   - Enforce identical ranking & tie-breaking to `faiss.IndexFlatIP` (`np.lexsort((np.arange(n), -scores))`, descending similarity score then ascending 0-based index).
+   - Return the same top-k sets and scores as `faiss.IndexFlatIP` on tested data (`np.lexsort((np.arange(n), -scores))`, descending similarity score then ascending 0-based index); note that across backends, exactly-tied scores may be ordered differently.
    - For SentinelAI-QA's scale (tens to thousands of historical test failure vectors), pure NumPy exact search completes in `< 1 ms` with zero compiled binary dependency.
 
 2. **Lazy Optional FAISS (`FaissFlatIPIndex`) & Config Selection:**
    - Wrap `faiss.IndexFlatIP` inside `FaissFlatIPIndex` with lazy `import faiss` (no module-level native load).
-   - Add `vector_backend: str = "auto"` (`SENTINEL_VECTOR_BACKEND`: `auto | numpy | faiss`) in `SentinelSettings` and `KnowledgeStore.__init__`. In `"auto"` mode, `KnowledgeStore` tries `FaissFlatIPIndex` and automatically falls back to `NumpyFlatIPIndex` on `ImportError` / `OSError`, logging the active backend (`active_vector_backend`).
+   - Add `vector_backend: str = "numpy"` (`SENTINEL_VECTOR_BACKEND`: `numpy | auto | faiss`) in `SentinelSettings` and `KnowledgeStore.__init__`. In `"auto"` mode, `KnowledgeStore` tries `FaissFlatIPIndex` and automatically falls back to `NumpyFlatIPIndex` on `ImportError` / `OSError`, logging the active backend (`active_vector_backend`).
 
 3. **Zero Runtime Dependency on `poetry.exe`:**
-   - Update `scripts/tasks.ps1` so `lint`, `typecheck`, `test-unit`, `test-e2e`, `test`, `benchmark`, and `explainability-report` invoke `.venv\Scripts\python.exe -m ...` directly (with `-p no:langsmith` on pytest to avoid the unrelated `uuid_utils` native DLL block).
+   - Update `scripts/tasks.ps1` so `lint`, `typecheck`, `test-unit`, `test-e2e`, `test`, `benchmark`, and `explainability-report` invoke `.venv\Scripts\python.exe -m ...` directly (with `-p no:langsmith` if `langsmith` is present in an existing local env).
 
 4. **Benchmark Provenance Transparency:**
-   - Tests in `tests/unit/test_knowledge.py` prove exact top-k equivalence (including ties) between `NumpyFlatIPIndex` and `FaissFlatIPIndex`, skipping the FAISS assertion cleanly when host policy prevents loading `_swigfaiss`.
+   - Tests in `tests/unit/test_knowledge.py` assert matching scores and identical top-k sets between `NumpyFlatIPIndex` and `FaissFlatIPIndex` (allowing different ordering among exact score ties), skipping the FAISS assertion cleanly when host policy prevents loading `_swigfaiss`.
    - All benchmarks are re-run cleanly on `numpy` and compared with prior FAISS results, explicitly labeling which backend produced each table in `README.md`.

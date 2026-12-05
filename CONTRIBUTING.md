@@ -6,7 +6,7 @@ Thank you for helping improve SentinelAI-QA. Every change is expected to preserv
 
 ### Linux / macOS
 ```bash
-git clone https://github.com/<your-username>/sentinel-ai-qa.git
+git clone https://github.com/gokulkrishnan99/sentinel-ai-qa.git
 cd sentinel-ai-qa
 # Or via Poetry on a host where poetry.lock is updated:
 poetry install --extras mcp

@@ -1,1 +1,1 @@
-"""Reserved package for future orchestration workflows (LangGraph is not used in v0.1.0)."""
+"""Reserved package for future orchestration workflows (unused in v0.1.0)."""

@@ -1,6 +1,6 @@
 # SentinelAI-QA
 
-[![CI Baseline](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml) *(`NOT RUN ON GITHUB` until first push)*
+[![CI Baseline](https://github.com/gokulkrishnan99/sentinel-ai-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/gokulkrishnan99/sentinel-ai-qa/actions/workflows/ci.yml) *(`NOT RUN ON GITHUB` until first push)*
 
 > Deterministic-gated Playwright failure triage, locator healing, risk-based test selection, and test-generation harness built to measure where rules end, where LLMs help, and where validation gates catch failures before they land.
 
@@ -48,7 +48,7 @@
 Works locally using Python `3.12` or `3.13` (`>=3.12,<3.14` — Python `3.14+` is rejected by `pyproject.toml`) and the deterministic mock LLM (`LLM_PROVIDER=mock`). Set your GitHub owner/repo once in `[tool.sentinel]` inside [pyproject.toml](pyproject.toml) before publishing:
 
 ```bash
-git clone https://github.com/<your-username>/sentinel-ai-qa.git
+git clone https://github.com/gokulkrishnan99/sentinel-ai-qa.git
 cd sentinel-ai-qa
 # Ensure Python 3.12 or 3.13 (e.g., python3.12 on Linux/macOS, `py -3.12` or your 3.12 python.exe on Windows):
 python3.12 -m venv .venv
@@ -135,13 +135,13 @@ Known scope boundaries and dataset caveats are tracked in full in [docs/limitati
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.62 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 96.70 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 96.02 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.16 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.27 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 100.25 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 90.32 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 5.22 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 102.66 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 100.46 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.14 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.39 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 103.28 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 91.33 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -215,7 +215,7 @@ Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_vali
 - **Code Review (`deterministic`, `not pristine`):** Held-out `24` snippets -> `100.0%` Macro-F1 (`0/8` clean FP, CI `[0.0%, 32.4%]`); Dev `20` snippets -> `97.6%` Macro-F1 (`1/8` clean FP on `R002`).
 - **Ask-the-Run Q&A (`mock`, pipeline validation):** Standard `32/32` (`100.0%`, `not pristine`, `32/32` template matches) vs Blind Paraphrased `7/16` (`43.8%`, `pristine`; `4/12` answerable `33.3%`, `3/4` unanswerable `75.0%`). `Rules + Anthropic Claude` (`--real-model` w/ `SENTINEL_MAX_COST_USD=5.00`) and `Ollama` remain **`not yet measured`**.
 - **Simulated Feedback Loop (`n=84` held-out):** `no_change` at threshold `0.85` (`trajectory=[0.85, 0.85]`); `90.5%` heal / `0.0%` false heal before and after (`mem_hits=14`, `mem_assisted=8`, **`stale_caught=6/6`**).
-- **Vector Index Equivalence (`numpy` vs `faiss`):** `numpy` is the default vector backend (`SENTINEL_VECTOR_BACKEND=numpy`), matching earlier Phase 3–6 `faiss` metrics (`diff = 0.0%`). Latest local unit suite passed **`94 passed, 0 skipped` (`86.52%` coverage)**, including `test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity` (`IndexFlatIP` score parity confirmed; equal-score tie sets match while tie-break ordering differs between FAISS and ascending NumPy; Linux CI FAISS parity `NOT RUN ON GITHUB`). Local strict `mypy` passed across `56` source files on pure-Python `1.18.2`; **mypy `1.20.2` NOT VERIFIED on this host**.
+- **Vector Index Equivalence (`numpy` vs `faiss`):** `numpy` is the default vector backend (`SENTINEL_VECTOR_BACKEND=numpy`), matching earlier Phase 3–6 `faiss` metrics (`diff = 0.0%`). Latest local unit suite passed **`94 passed, 0 skipped` (`86.52%` coverage)**, including `test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity`, which confirms the NumPy and FAISS backends return the same top-k sets and scores on tested data while allowing exactly-tied scores to order differently across backends (Linux CI FAISS parity `NOT RUN ON GITHUB`). Local strict `mypy` passed across `56` source files on pure-Python `1.18.2`; **mypy `1.20.2` NOT VERIFIED on this host**.
 
 </details>
 
