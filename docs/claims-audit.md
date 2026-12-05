@@ -36,11 +36,11 @@ Every numerical metric and architectural capability claim across `README.md`, `d
 | **Anti-Oracle-Leakage & Stripped Sandbox Env** | `test_post_action_assertions_never_reference_ground_truth_or_healtriage_gt`, `test_stripped_sandbox_env_and_subprocess_execution`, `test_weak_shallow_control` | Verified under pytest subprocess sandbox on Windows (`>= 80%` unit coverage) |
 | **PII Redaction & XSS-Safe Reporting** | `test_sanitizer.py`, `test_explainability_html.py`, `test_weekly_report.py`, `test_mcp_server.py` | Uses synthetic `sk-ant-*` / `ghp_*` canaries only; zero live production data |
 | **Hard Real-Model Cost Cap & Loud Verify** | `test_real_model_controls.py` (`CostCapExceededError`, `verify_model()`, `temperature=0`) | Opt-in `--real-model` skips cleanly when `ANTHROPIC_API_KEY` is absent |
-| **NumPy Vector Index Fallback (`diff = 0.0%`)** | `KnowledgeStore` (`src/healtriage/knowledge/store.py`) + Phase 3–7 benchmark equivalence | **FAISS parity `NOT VERIFIED` on this host** (`_swigfaiss.pyd` blocked by App Control) |
+| **NumPy Vector Index Fallback (`diff = 0.0%`)** | `KnowledgeStore` (`src/healtriage/knowledge/store.py`) + Phase 3–7 benchmark equivalence | FAISS-free NumPy path unit tests **verified in GitHub Actions run #1** (`bb2579a`, `ubuntu-latest`, Python 3.12); local Windows `_swigfaiss.pyd` parity blocked by App Control |
 | **Observability (`Prometheus / Grafana / Redpanda`)** | `test_observability.py` statically validates compose/YAML/JSON against `/metrics` | **`NOT RUNTIME-VERIFIED`** locally (Docker Desktop absent) |
-| **GitHub Workflows & Live PR Client** | YAML static checks + `DryRunGitHubPRClient` tests (`tests/unit/test_pr_client.py`) | `ci.yml`, `weekly-report.yml`, and `RestGitHubPRClient` **`NOT RUN ON GITHUB`** |
+| **GitHub Workflows & Live PR Client** | `.github/workflows/ci.yml` + `DryRunGitHubPRClient` tests (`tests/unit/test_pr_client.py`) | `ci.yml` `quality` job (lint, `mypy 1.20.2`, unit tests incl. FAISS-free path, mock benchmarks) **verified in GitHub Actions run #1** (`bb2579a`, `ubuntu-latest`, Python 3.12); manual `e2e` job, `weekly-report.yml`, and `RestGitHubPRClient` **`NOT RUN ON GITHUB`** |
 | **MCP Server (`healtriage-mcp`)** | Stdio FastMCP server & subprocess `AskTheRunClient` tests (`test_mcp_server.py`) | Claude Desktop / Claude Code **`client interop NOT VERIFIED`** |
-| **Strict Typechecking (`mypy`)** | Local pure-Python `mypy 1.18.2` (`56` source files clean, zero `# type: ignore`) | **`mypy 1.20.2` `NOT VERIFIED on this host`** (`librt` blocked by App Control) |
+| **Strict Typechecking (`mypy`)** | Local pure-Python `mypy 1.18.2` (`56` source files clean, zero `# type: ignore`) + GitHub Actions CI | **`mypy 1.20.2` verified in GitHub Actions run #1** (`bb2579a`, `ubuntu-latest`, Python 3.12; local Windows `librt` blocked by App Control) |
 
 ---
 
