@@ -20,18 +20,19 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
-      - name: Install Poetry
-        run: pip install "poetry>=1.8,<2.2"
-
-      - name: Install dependencies
-        run: poetry install --extras mcp
+      - name: Install dependencies (pip, lockfile-independent)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[mcp]"
 
       - name: Generate weekly Markdown and HTML report
         env:
           SENTINEL_LLM_PROVIDER: mock
+          SENTINEL_VECTOR_BACKEND: numpy
         run: |
-          poetry run sentinel report --out-dir reports/weekly --period-days 7
+          sentinel report --out-dir reports/weekly --period-days 7
 
       - name: Upload weekly quality report artifacts
         if: always()

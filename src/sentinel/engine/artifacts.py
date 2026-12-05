@@ -1,4 +1,4 @@
-"""Failure artifact capture (screenshot, DOM, trace, console, HAR) and Allure attachments."""
+"""Failure artifact capture (screenshot, DOM, trace, console, network) and Allure attachments."""
 
 from __future__ import annotations
 

@@ -1,11 +1,13 @@
 # SentinelAI-QA
 
+[![CI Baseline](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml) *(`NOT RUN ON GITHUB` until first push)*
+
 > Deterministic-gated Playwright failure triage, locator healing, risk-based test selection, and test-generation harness built to measure where rules end, where LLMs help, and where validation gates catch failures before they land.
 
 ## What This Is and Is Not
 
 - **What this is:** A **measured engineering prototype** for UI test automation with rules-first triage, DOM fingerprint + embedding + LLM locator healing behind a 6-point Playwright validation gate, AST/subprocess-sandboxed test generation, deterministic code review, read-only SQLite/stdio MCP Q&A, and reproducible benchmark harnesses with Wilson 95% intervals.
-- **What this is not:** A **production-proven tool**. Most AI evaluations use a deterministic **mock LLM** (`LLM_PROVIDER=mock`), risk-selection metrics come from a **simulated 64-commit change history** (`is_simulated=True`), feedback loops use a **simulated reviewer policy**, Kafka evidence uses **replayed JSON envelopes**, and external infrastructure (`Docker Compose / Prometheus / Grafana / Redpanda`, `GitHub Actions`, `Claude Desktop / Claude Code` MCP client interop, live `Anthropic / Ollama` API evaluations) is explicitly marked `NOT RUNTIME-VERIFIED` / `NOT RUN ON GITHUB` / `not yet measured` below.
+- **What this is not:** A **production-proven tool**. Most AI evaluations use a deterministic **mock LLM** (`LLM_PROVIDER=mock`); real-model runs (`Rules + Anthropic Claude` and `Rules + Ollama (Local)`) are **optional future work** and remain **`not yet measured`** (`ANTHROPIC_API_KEY` not configured; zero paid API calls run). Risk-selection metrics come from a **simulated 64-commit change history** (`is_simulated=True`), feedback loops use a **simulated reviewer policy**, Kafka evidence uses **replayed JSON envelopes**, and external infrastructure (`Docker Compose / Prometheus / Grafana / Redpanda`, `GitHub Actions`, `Claude Desktop / Claude Code` MCP client interop) is explicitly marked `NOT RUNTIME-VERIFIED` / `NOT RUN ON GITHUB` below.
 
 ---
 
@@ -20,7 +22,7 @@
 | **Gate Proof — Plausible-Wrong LLM** | `mock_plausible_wrong` | `110` non-impos. | **100.0%** caught (`110/110`, `[96.6%, 100.0%]`) | **`0` leaked** (`0/120` CI `[0.0%, 3.1%]`), `conf=0.99` blocked |
 | **Triage — Held-Out (Rules-Only)** | `deterministic`, synthetic | `35` held-out | **71.4%** (`25/35`, `[54.9%, 83.7%]`) | Macro-F1 `70.6%`, ECE `0.1614` (`not pristine`, see limitations) |
 | **Triage — Held-Out (Rules + Mock LLM)** | `mock`, pipeline validation | `35` held-out | **94.3%** (`33/35`, `[81.4%, 98.4%]`) | Macro-F1 `94.2%`, ECE `0.1783` (calibration worsened vs rules) |
-| **Triage — Held-Out (Claude / Ollama)** | `real` model | `35` held-out | **not yet measured** | Opt-in `--real-model` skips without `ANTHROPIC_API_KEY` |
+| **Triage — Held-Out (Claude / Ollama)** | `real` model (future work) | `35` held-out | **not yet measured** | Optional opt-in `--real-model`; no API key required |
 | **Risk Selection — Original Simulation** | `simulated` (`c037`–`c064`) | `125` failures | `73.1%` time saved, **97.6%** recall (`[93.2%, 99.2%]`) | **`2.4%` escape** (`3/125`, `[0.8%, 6.8%]`), APFD `0.9612` |
 | **Risk Selection — Distribution Shift** | `simulated` (`seed=1337`) | `138` failures | `78.0%` time saved, **100.0%** recall (`[97.3%, 100.0%]`) | **`0.0%` escape** (`0/138`, `[0.0%, 2.7%]`), APFD `0.9673` |
 | **Test Generation Validation** | `mock`, `not pristine` | `18` stories / `22` checks | `17/18` (`94.4%`, `[74.2%, 99.0%]`), `22/22` DOM kills (`[85.1%, 100.0%]`) | Wrong-LLM `12/12` caught (`[75.8%, 100.0%]`), `0` leaked |
@@ -29,45 +31,7 @@
 
 ---
 
-## 2. Key Findings (Including the Negative Ones)
-
-1. **Confidence is not yet discriminative on this dataset:** Healing rate stays flat at `86.7%` across thresholds `0.50`–`0.85` (`0.0%` false heals), and `mock_plausible_wrong` assigns confidence `0.99` to wrong targets—yet `110/110` wrong targets are caught by the **6-point deterministic Playwright Validation Gate**, not by confidence thresholding.
-2. **Replay healing (`92.9%`) overstates live SPA healing (`61.9%` on paired `n=42`):** On live SauceDemo, `15/16` abstentions were Chaos Mutator React synthetic-event / CSS `0x0` artifacts (`1/16` genuine healer limit on `#react-burger-menu-btn`), shifting healing ECE from `0.0204` (replay) to `0.3374` (live).
-3. **Feedback loop refused threshold change (`status=no_change`):** On `dev` (`n=30` simulated feedback events, `0` false heals, Wilson 95% upper bound `11.3% > 5.0%` target), `FeedbackLoopManager` kept threshold at `0.85` (`trajectory=[0.85, 0.85]`) while gated memory still caught `6/6` stale heals.
-4. **Risk selection gains come from a planted-pattern simulation:** The `97.6%` recall (`73.1%` saved, `2.4%` escape on `c058`) measures recovery of file-to-test fault templates defined in the `64`-commit simulator (`is_simulated=True`), not production CI history.
-5. **Q&A drops from `100.0%` (`32/32`) to `43.8%` (`7/16`) on blind paraphrases:** All `32/32` standard questions match `route_question` templates verbatim (`not pristine`); on `16` untuned paraphrased/typo/multi-hop/unanswerable questions (`pristine`), overall accuracy is `43.8%` (`33.3%` on answerables).
-6. **Adding Mock LLM raised triage accuracy (`71.4% -> 94.3%`) but worsened ECE (`0.1614 -> 0.1783`):** Calibration behavior on real models remains unmeasured until `--real-model` runs with `ANTHROPIC_API_KEY`.
-
----
-
-## 3. Architecture & Demo
-
-```mermaid
-flowchart TD
-    App["Target App (SauceDemo or YAML Profile)"] --> Mutator["Chaos DOM Mutator (Playwright page.route)"]
-    Mutator --> Runner["Playwright + Pytest Runner (POM + Allure)"]
-    Runner --> Bundle["FailureBundle (DOM, HAR, Trace, Screenshot, Kafka)"]
-    Bundle --> Redact["PII Redaction & Untrusted DOM Sanitizer"]
-    Redact --> Graph["LangGraph Orchestrator"]
-
-    Graph --> Triage["Failure Triage Agent (Rules-First + Vector Store + LLM)"]
-    Graph --> Heal["Locator Healing Agent (Fingerprints + Embeddings + LLM)"]
-    Graph --> Risk["Risk-Based Selection Agent (Git Diff + History)"]
-    Graph --> Gen["Test Gen + Review Agent (Story -> POM + Mutation Check)"]
-
-    Heal --> Gate["6-Point Deterministic Validation Gate"]
-    Gate -->|"Pass & Conf >= Threshold"| Patch["Git Diff Patch Suggestion"]
-    Gate -->|"Fail or Low Confidence"| Review["Human Review Queue"]
-
-    Triage --> Store["SQLite + NumPy/FAISS Memory & Feedback Loop"]
-    Patch --> Store
-    Review --> Store
-    Graph --> Explain["ExplainabilityRecord -> Metrics / OTel / HTML / MCP"]
-```
-
-Deep dive: [Architecture & Sequence Diagrams](docs/architecture.md) | [One-Page Overview](docs/ARCHITECTURE-AT-A-GLANCE.md) | [ADRs](docs/design-decisions/ADR-001-rules-first-triage-and-pluggable-llm.md) | [Threat Model](docs/threat-model.md)
-
-### 30-Second Offline Replay Demo
+## 2. 30-Second Offline Replay Demo
 
 ![SentinelAI-QA 30-second offline replay healing demo](docs/assets/demo-replay-heal.gif)
 
@@ -79,12 +43,12 @@ Deep dive: [Architecture & Sequence Diagrams](docs/architecture.md) | [One-Page 
 
 ---
 
-## 4. Run It in 2 Minutes (Mock LLM, No Docker, No API Key)
+## 3. Run It in 2 Minutes (Mock LLM, No Docker, No API Key)
 
-Works locally using Python `3.12` or `3.13` (`>=3.12,<3.14` — Python `3.14+` is rejected by `pyproject.toml`) and the deterministic mock LLM (`LLM_PROVIDER=mock`):
+Works locally using Python `3.12` or `3.13` (`>=3.12,<3.14` — Python `3.14+` is rejected by `pyproject.toml`) and the deterministic mock LLM (`LLM_PROVIDER=mock`). Set your GitHub owner/repo once in `[tool.sentinel]` inside [pyproject.toml](pyproject.toml) before publishing:
 
 ```bash
-git clone https://github.com/gokulkrishnan99/sentinel-ai-qa.git
+git clone https://github.com/<your-username>/sentinel-ai-qa.git
 cd sentinel-ai-qa
 # Ensure Python 3.12 or 3.13 (e.g., python3.12 on Linux/macOS, `py -3.12` or your 3.12 python.exe on Windows):
 python3.12 -m venv .venv
@@ -93,7 +57,7 @@ python3.12 -m venv .venv
 python -m pip install -e ".[mcp]"
 ```
 
-Run the mock-LLM quick-start (requires no Docker and no API keys):
+Run the mock-LLM quick-start (uses offline replay fixtures; requires no Docker, no live `saucedemo.com` calls, and no API keys):
 
 ```powershell
 copy .env.example .env            # Linux/macOS: cp .env.example .env
@@ -114,13 +78,52 @@ python -m sentinel.reporting.explainability_html
 
 ---
 
-## 5. Honest Limitations Summary
+## 4. Key Findings (Including the Negative Ones)
+
+1. **Confidence is not yet discriminative on this dataset:** Healing rate stays flat at `86.7%` across thresholds `0.50`–`0.85` (`0.0%` false heals), and `mock_plausible_wrong` assigns confidence `0.99` to wrong targets—yet `110/110` wrong targets are caught by the **6-point deterministic Playwright Validation Gate**, not by confidence thresholding.
+2. **Replay healing (`92.9%`) overstates live SPA healing (`61.9%` on paired `n=42`):** On live SauceDemo, `15/16` abstentions were Chaos Mutator React synthetic-event / CSS `0x0` artifacts (`1/16` genuine healer limit on `#react-burger-menu-btn`), shifting healing ECE from `0.0204` (replay) to `0.3374` (live).
+3. **Feedback loop refused threshold change (`status=no_change`):** On `dev` (`n=30` simulated feedback events, `0` false heals, Wilson 95% upper bound `11.3% > 5.0%` target), `FeedbackLoopManager` kept threshold at `0.85` (`trajectory=[0.85, 0.85]`) while gated memory still caught `6/6` stale heals.
+4. **Risk selection gains come from a planted-pattern simulation:** The `97.6%` recall (`73.1%` saved, `2.4%` escape on `c058`) measures recovery of file-to-test fault templates defined in the `64`-commit simulator (`is_simulated=True`), not production CI history.
+5. **Q&A drops from `100.0%` (`32/32`) to `43.8%` (`7/16`) on blind paraphrases:** All `32/32` standard questions match `route_question` templates verbatim (`not pristine`); on `16` untuned paraphrased/typo/multi-hop/unanswerable questions (`pristine`), overall accuracy is **`43.8%` (`7/16`, CI `[23.1%, 66.8%]`; `33.3%` on answerables)**.
+6. **Adding Mock LLM raised triage accuracy (`71.4% -> 94.3%`) but worsened ECE (`0.1614 -> 0.1783`):** Real-model evaluation (`Anthropic Claude` / `Ollama`) is optional future work (`not yet measured`).
+
+---
+
+## 5. Architecture & Honest Limitations
+
+```mermaid
+flowchart TD
+    App["Target App (SauceDemo or YAML Profile)"] --> Mutator["Chaos DOM Mutator (Playwright page.route)"]
+    Mutator --> Runner["Playwright + Pytest Runner (POM + Allure)"]
+    Runner --> Bundle["FailureBundle (DOM, Network Errors, Trace, Screenshot, Events)"]
+    Bundle --> Redact["PII Redaction & Untrusted DOM Sanitizer"]
+    Redact --> Graph["Deterministic-First Agent Pipeline"]
+
+    Graph --> Triage["Failure Triage Agent (Rules-First + Vector Store + LLM)"]
+    Graph --> Heal["Locator Healing Agent (Fingerprints + Embeddings + LLM)"]
+    Graph --> Risk["Risk-Based Selection Agent (Git Diff + History)"]
+    Graph --> Gen["Test Gen + Review Agent (Story -> POM + Mutation Check)"]
+
+    Heal --> Gate["6-Point Deterministic Validation Gate"]
+    Gate -->|"Pass & Conf >= Threshold"| Patch["Git Diff Patch Suggestion"]
+    Gate -->|"Fail or Low Confidence"| Review["Human Review Queue"]
+
+    Triage --> Store["SQLite + NumPy/FAISS Memory & Feedback Loop"]
+    Patch --> Store
+    Review --> Store
+    Graph --> Explain["ExplainabilityRecord -> Metrics / OTel / HTML / MCP"]
+```
+
+Deep dive: [Architecture & Sequence Diagrams](docs/architecture.md) | [One-Page Overview](docs/ARCHITECTURE-AT-A-GLANCE.md) | [Stack Compliance](docs/stack-compliance.md) | [ADRs](docs/design-decisions/ADR-001-rules-first-triage-and-pluggable-llm.md) | [Threat Model](docs/threat-model.md)
+
+### Limitations & Live Stability Note
 
 Known scope boundaries and dataset caveats are tracked in full in [docs/limitations.md](docs/limitations.md) and audited in [docs/claims-audit.md](docs/claims-audit.md):
 
 - **Deterministic Scope Boundaries:** Closed Shadow DOM, `<canvas>`/WebGL, cross-origin `<iframe>`, CAPTCHA/anti-bot gates, and semantic product redesigns deliberately abstain or escalate to human review.
 - **Held-Out Hygiene Downgrades (`not pristine`):** Post-held-out formatting/cleanup edits occurred on Phase 3 triage, Phase 7 generation/code review, and Phase 8 standard 32-question Q&A (logged file-by-file in [docs/limitations.md](docs/limitations.md)); Phase 3 & Phase 4 metrics were re-verified unchanged (`diff = 0.0%`).
-- **Environment Constraints (`NOT VERIFIED` Locally):** Docker Compose / Prometheus / Grafana / Redpanda live stacks (`NOT RUNTIME-VERIFIED`), GitHub Actions CI & `RestGitHubPRClient` (`NOT RUN ON GITHUB`), MCP Desktop/Code interop (`client interop NOT VERIFIED`), `mypy 1.20.2` & FAISS Linux parity (`NOT VERIFIED on this host, verified in CI only if CI runs it`), and `Rules + Anthropic Claude` / `Ollama` (`not yet measured`).
+- **Live SauceDemo E2E Stability Note:** The live `saucedemo.com` site occasionally times out at setup (seen twice in Phase 9 runs on `test_complete_checkout_smoke`); the `0.0%` flake figure came from an earlier 5x run, and CI and the quick-start can use replay pages instead (push/PR CI runs offline replay benchmarks only, with live E2E isolated to a manual non-blocking `workflow_dispatch` job).
+- **Environment Constraints (`NOT VERIFIED` Locally):** Docker Compose / Prometheus / Grafana / Redpanda live stacks (`NOT RUNTIME-VERIFIED`), GitHub Actions CI & `RestGitHubPRClient` (`NOT RUN ON GITHUB`), MCP Desktop/Code interop (`client interop NOT VERIFIED`), `mypy 1.20.2` & FAISS Linux parity (`NOT VERIFIED on this host, verified in CI only if CI runs it`), and `Rules + Anthropic Claude` / `Ollama` (`not yet measured`, optional future work).
 
 ---
 
@@ -132,13 +135,13 @@ Known scope boundaries and dataset caveats are tracked in full in [docs/limitati
 | Baseline / Configuration | Triage (Held-Out Acc / F1 / LLM%) | Heal Success Rate | False-Heal Rate (Target ~0%) | Abstention Rate | Risk Time Saved / Escape Rate | Avg Latency / Cost per Decision |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
-| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 9.50 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 137.31 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 133.19 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.19 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.52 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 126.85 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 123.51 ms / $0.0000 |
+| **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 4.62 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 96.70 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 96.02 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.16 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.27 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 100.25 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 90.32 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -212,7 +215,7 @@ Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_vali
 - **Code Review (`deterministic`, `not pristine`):** Held-out `24` snippets -> `100.0%` Macro-F1 (`0/8` clean FP, CI `[0.0%, 32.4%]`); Dev `20` snippets -> `97.6%` Macro-F1 (`1/8` clean FP on `R002`).
 - **Ask-the-Run Q&A (`mock`, pipeline validation):** Standard `32/32` (`100.0%`, `not pristine`, `32/32` template matches) vs Blind Paraphrased `7/16` (`43.8%`, `pristine`; `4/12` answerable `33.3%`, `3/4` unanswerable `75.0%`). `Rules + Anthropic Claude` (`--real-model` w/ `SENTINEL_MAX_COST_USD=5.00`) and `Ollama` remain **`not yet measured`**.
 - **Simulated Feedback Loop (`n=84` held-out):** `no_change` at threshold `0.85` (`trajectory=[0.85, 0.85]`); `90.5%` heal / `0.0%` false heal before and after (`mem_hits=14`, `mem_assisted=8`, **`stale_caught=6/6`**).
-- **Vector Index Equivalence (`numpy` vs `faiss`):** Phase 7 `numpy` fallback matches Phase 3–6 `faiss` metrics (`diff = 0.0%`); **FAISS parity NOT VERIFIED on this Windows host** (`_swigfaiss.pyd` blocked by Application Control). Local strict `mypy` passed across `56` source files on pure-Python `1.18.2`; **mypy `1.20.2` NOT VERIFIED on this host**.
+- **Vector Index Equivalence (`numpy` vs `faiss`):** `numpy` is the default vector backend (`SENTINEL_VECTOR_BACKEND=numpy`), matching earlier Phase 3–6 `faiss` metrics (`diff = 0.0%`). `test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity` passes locally (`IndexFlatIP` score parity confirmed; equal-score tie sets match while tie-break ordering differs between FAISS and ascending NumPy; Linux CI FAISS parity `NOT RUN ON GITHUB`). Local strict `mypy` passed across `56` source files on pure-Python `1.18.2`; **mypy `1.20.2` NOT VERIFIED on this host**.
 
 </details>
 

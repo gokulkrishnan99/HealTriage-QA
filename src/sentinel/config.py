@@ -62,7 +62,7 @@ class SentinelSettings(BaseModel):
     heal_confidence_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
     heal_mode: HealMode = HealMode.SUGGEST_PATCH
     app_profile_path: str = "apps/saucedemo.yaml"
-    vector_backend: str = "auto"
+    vector_backend: str = "numpy"
     redact_pii: bool = True
     otel_endpoint: str | None = None
     kafka_bootstrap_servers: str | None = None

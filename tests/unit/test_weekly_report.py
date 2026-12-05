@@ -158,6 +158,7 @@ def test_github_workflows_statically_valid_and_read_only_on_main() -> None:
         (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     assert any(
-        "poetry install --extras mcp" in str(s.get("run", ""))
+        'pip install -e ".[mcp,dev]"' in str(s.get("run", ""))
         for s in ci_wf["jobs"]["quality"]["steps"]
     )
+    assert ci_wf["jobs"]["e2e"].get("continue-on-error") is True

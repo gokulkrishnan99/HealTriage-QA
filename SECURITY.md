@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-Please do not open a public GitHub issue for security vulnerabilities or leaked credentials. Open a private GitHub Security Advisory on this repository or contact the maintainer directly via GitHub (`@gokulkrishnan99`) with reproduction steps and affected commit SHA.
+Please do not open a public GitHub issue for security vulnerabilities or leaked credentials. Open a private GitHub Security Advisory on this repository or contact the maintainer listed under `[tool.sentinel]` in [pyproject.toml](pyproject.toml) with reproduction steps and affected commit SHA.
 
 ## Security Model & Controls Implemented in SentinelAI-QA
 

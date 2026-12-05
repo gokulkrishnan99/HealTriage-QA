@@ -1,10 +1,12 @@
+# Statically validated CI workflow (NOT RUN ON GITHUB).
 name: CI Baseline
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, master]
   push:
-    branches: [main]
+    branches: [main, master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,8 +15,11 @@ permissions:
 
 jobs:
   quality:
-    name: Lint, Type-Check & Unit Tests
+    name: Lint, Type-Check, Unit & Replay Benchmarks (Mock)
     runs-on: ubuntu-latest
+    env:
+      SENTINEL_LLM_PROVIDER: mock
+      SENTINEL_VECTOR_BACKEND: numpy
     steps:
       - uses: actions/checkout@v4
 
@@ -22,27 +27,40 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
-      - name: Install Poetry
-        run: pip install "poetry>=1.8,<2.2"
+      - name: Install dependencies (pip, lockfile-independent)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[mcp,dev]"
 
-      - name: Install dependencies
-        run: poetry install --extras mcp
+      - name: Install Playwright Chromium for offline replay benchmarks
+        run: python -m playwright install chromium --with-deps
 
       - name: Ruff lint & format check
         run: |
-          poetry run ruff check src tests benchmarks
-          poetry run ruff format --check src tests benchmarks
+          ruff check src tests benchmarks
+          ruff format --check src tests benchmarks
 
       - name: Strict mypy type check
-        run: poetry run mypy src
+        run: mypy src
 
-      - name: Pytest unit suite (coverage >= 80%)
-        run: poetry run pytest tests/unit --cov=src/sentinel --cov-report=term-missing
+      - name: Pytest unit suite (coverage >= 80%, NumPy default backend)
+        run: pytest -p no:langsmith tests/unit --cov=src/sentinel --cov-report=term-missing
+
+      - name: Mock benchmarks on offline replay & simulated fixtures (no live site or API key)
+        run: |
+          python -m benchmarks.run --baseline triage --provider mock --no-update-readme
+          python -m benchmarks.run --baseline healing --provider mock --no-update-readme
+          python -m benchmarks.run --baseline risk --provider mock --no-update-readme
+          python -m benchmarks.run --baseline review --provider mock --no-update-readme
+          python -m benchmarks.run --baseline qa --provider mock --no-update-readme
 
   e2e:
-    name: Playwright E2E & Allure Report
+    name: Live SauceDemo E2E & Allure Report (Manual Dispatch, Non-Blocking)
     needs: quality
+    if: github.event_name == 'workflow_dispatch'
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,29 +71,24 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install Poetry
-        run: pip install "poetry>=1.8,<2.2"
+          cache: "pip"
 
       - name: Install dependencies & Chromium
         run: |
-          poetry install
-          poetry run playwright install chromium --with-deps
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[mcp,dev]"
+          python -m playwright install chromium --with-deps
 
-      - name: Risk-based test selection (PRs)
-        if: github.event_name == 'pull_request'
+      - name: Risk-based test selection (PRs or manual dispatch)
         run: |
-          poetry run sentinel select --diff origin/main...HEAD --budget 40 --test-paths tests/e2e --output selected_tests.txt
+          sentinel select --diff HEAD~1..HEAD --budget 40 --test-paths tests/e2e --output selected_tests.txt
 
-      - name: Run Playwright E2E suite (PR selected vs. full suite on main)
+      - name: Run live SauceDemo Playwright E2E suite
         env:
           SENTINEL_LLM_PROVIDER: mock
+          SENTINEL_VECTOR_BACKEND: numpy
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ -s selected_tests.txt ]; then
-            poetry run pytest -o addopts="" @selected_tests.txt --alluredir=allure-results
-          else
-            poetry run pytest tests/e2e --alluredir=allure-results
-          fi
+          pytest -p no:langsmith tests/e2e --alluredir=allure-results
 
       - name: Upload Allure raw results
         if: always()
@@ -91,11 +104,3 @@ jobs:
           allure_results: allure-results
           allure_history: allure-history
           keep_reports: 10
-
-      - name: Publish Allure report to GitHub Pages
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: allure-history
-          commit_message: "Publish Allure report (${{ github.repository_owner }}/${{ github.event.repository.name }})"

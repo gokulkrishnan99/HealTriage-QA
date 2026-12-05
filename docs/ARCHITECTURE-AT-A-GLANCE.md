@@ -8,7 +8,7 @@
 +-----------------------------------+-------------------------------------+
                                     v
 +-------------------------------------------------------------------------+
-| 2. DETERMINISTIC-FIRST AGENTS (LangGraph Orchestrator)                  |
+| 2. DETERMINISTIC-FIRST AGENTS (Direct Python Orchestration)             |
 |                                                                         |
 |  - FailureTriageAgent: Rules-first -> KnowledgeStore recall -> LLM      |
 |  - LocatorHealingAgent: LKG Fingerprint + Embeddings -> Top-3 LLM       |

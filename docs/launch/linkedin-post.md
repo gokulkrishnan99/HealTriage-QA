@@ -11,4 +11,4 @@ Equally useful were the things that did *not* work as hoped, which I documented 
 
 Scope note: `v0.1.0` validates the deterministic architecture, safety sandboxes, and benchmark harness using `LLM_PROVIDER=mock` and a simulated 64-commit risk history (`is_simulated=True`); live Anthropic/Ollama runs (`--real-model` with hard `$` cost cap) and Docker Compose/Grafana stacks remain unverified until I run them on a key-configured Docker host.
 
-Repo (`v0.1.0`, MIT): https://github.com/gokulkrishnan99/sentinel-ai-qa
+Repo (`v0.1.0`, MIT): `https://github.com/<your-username>/sentinel-ai-qa` *(configure owner/repo in `[tool.sentinel]` in `pyproject.toml`)*

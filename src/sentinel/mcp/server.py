@@ -526,7 +526,7 @@ def build_stripped_server_env(*, extra_env: dict[str, str] | None = None) -> dic
             stripped[extra_key] = val
     stripped.setdefault("PYTHONUTF8", "1")
     stripped.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
-    stripped.setdefault("SENTINEL_VECTOR_BACKEND", "auto")
+    stripped.setdefault("SENTINEL_VECTOR_BACKEND", "numpy")
     if extra_env:
         stripped.update(extra_env)
     return stripped

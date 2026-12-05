@@ -286,9 +286,9 @@ class KnowledgeStore:
         raw_backend = (
             vector_backend
             if vector_backend is not None
-            else os.getenv("SENTINEL_VECTOR_BACKEND", "auto")
+            else os.getenv("SENTINEL_VECTOR_BACKEND", "numpy")
         )
-        self._requested_backend = raw_backend.strip().lower() or "auto"
+        self._requested_backend = raw_backend.strip().lower() or "numpy"
 
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
