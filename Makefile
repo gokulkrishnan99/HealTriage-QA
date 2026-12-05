@@ -31,8 +31,10 @@ benchmark: ## Run reproducible evaluation harness (Mock LLM default) and regener
 explainability-report: ## Generate XSS-safe Explainability HTML report from SQLite store
 	poetry run python -m sentinel.reporting.explainability_html
 
-demo: ## Run the 2-minute end-to-end self-healing & triage demo
-	@echo "Demo entrypoint will be wired across Phases 1-5 (SauceDemo + Chaos Mutator + Triage/Heal + Grafana)."
+demo: ## Run quick offline Mock LLM pipeline validation demo (no Docker or API key required)
+	poetry run python -m benchmarks.run --baseline triage --provider mock --no-update-readme
+	poetry run python -m sentinel.cli ask "What is the current triage accuracy?"
+	poetry run python -m sentinel.reporting.explainability_html
 
 docker-up: ## Start local Docker Compose stack
 	docker compose up -d

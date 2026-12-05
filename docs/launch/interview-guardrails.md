@@ -1,0 +1,14 @@
+# Interview Guardrails: What Can and Cannot Truthfully Be Said
+
+## Can Truthfully Say (Directly Observed & Saved in Repo)
+1. Built an end-to-end typed Python 3.12 QA prototype (`src/sentinel/`) with rules-first triage, fingerprint/embedding/LLM healing, 6-point Playwright validation gate, AST + stripped-env test generation gate, deterministic code review, read-only stdio MCP server (`sentinel-mcp`), CLI (`sentinel select`, `ask`, `report`), FastAPI `/metrics`, and OTel JSONL spans.
+2. Verified **`0` false heals** leaked across `120` full offline replay cases, `42` paired live SauceDemo cases, `17` valid blind hard decoys, `14` initial live cases, and `110` plausible-wrong decoy stress tests (`0.99` confidence blocked by the validation gate).
+3. Diagnosed and measured real failure modes honestly instead of hiding them: paired live SauceDemo (`61.9%`) vs. replay (`92.9%`) calibration gap (`0.3374` vs. `0.0204`), flat threshold sweep (`0.50`–`0.85`), feedback threshold guard returning `no_change`, Q&A dropping from `100.0%` (`32/32` verbatim) to `43.8%` (`7/16` blind paraphrased), and triage ECE rising (`0.1614` -> `0.1783`) under mock LLM routing.
+4. Verified all 5 local gates (`ruff`, pure-Python strict `mypy 1.18.2`, `pytest` unit >= 80% coverage, `benchmarks.run --provider mock`, and `31` live SauceDemo Playwright E2E tests) green in one session on Windows without bypassing Application Control.
+
+## Cannot Truthfully Say (Unmeasured, Simulated, or Not Runtime-Verified)
+1. **Do NOT say "cut real CI runtime by 73%"** without saying *"on a simulated 64-commit scripted change history (`is_simulated=True`)"*—no historical multi-month production CI log was tested.
+2. **Do NOT say "Claude or Ollama achieved X% accuracy/heal rate"**—both live model columns remain **`not yet measured`** (`ANTHROPIC_API_KEY` missing / Ollama absent on build host). All AI results currently reflect **`LLM_PROVIDER=mock`** pipeline validation.
+3. **Do NOT claim held-out cleanliness (`pristine`)** for Phase 3 triage (`not pristine`), Phase 7 generation/code review (`not pristine`), or Phase 8 standard `32`-question Q&A (`not pristine`). Cite only the replacement hard decoys (`10/10`) and blind paraphrased Q&A (`7/16`) as `pristine`.
+4. **Do NOT say Prometheus scraping, Grafana dashboards, Redpanda Kafka streaming, GitHub Actions CI, PR creation, Linux FAISS parity, `mypy 1.20.2`, or Claude Desktop/Code MCP interop were runtime-verified**—every one of those external integrations stays explicitly marked **`NOT RUNTIME-VERIFIED` / `NOT RUN ON GITHUB` / `NOT VERIFIED`**.
+5. **Do NOT market SentinelAI-QA as "production-grade", "autonomous", or "self-driving QA"**—it is an experimental benchmarked prototype whose healing requires validation gating and proposes git diffs for human review.

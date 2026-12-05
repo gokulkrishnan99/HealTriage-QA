@@ -29,5 +29,5 @@
 
 ## Consequences
 
-- **Positive:** CI stays 100% free and offline while exposing production-grade Prometheus, Grafana, OpenTelemetry, and Kafka integration paths.
+- **Positive:** CI stays 100% free and offline while exposing standard Prometheus, Grafana, OpenTelemetry, and Kafka integration paths.
 - **Limitation / Operational Note:** On machines without Docker installed, Compose/Prometheus/Grafana/Redpanda configurations are statically validated in unit tests and explicitly marked **`NOT RUNTIME-VERIFIED`** in `README.md`. The `triage-kafka` benchmark slice runs exclusively on **replayed Kafka envelopes**, not live broker events, with `9/10` cases resolved deterministically by rules (`8/8` event rules + `1` locator rule) and `1/10` routed to the Mock LLM.
