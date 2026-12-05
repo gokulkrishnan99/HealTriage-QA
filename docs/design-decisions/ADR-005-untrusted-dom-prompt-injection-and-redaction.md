@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 
 ## Context
-Because SentinelAI-QA inspects raw DOM trees, console logs, and network failure records from the application under test, an attacker (or third-party script) could plant prompt-injection text inside page content or expose credentials/PII in captured artifacts.
+Because HealTriage-QA inspects raw DOM trees, console logs, and network failure records from the application under test, an attacker (or third-party script) could plant prompt-injection text inside page content or expose credentials/PII in captured artifacts.
 
 ## Decision
 1. Treat all captured page artifacts as **untrusted data**.

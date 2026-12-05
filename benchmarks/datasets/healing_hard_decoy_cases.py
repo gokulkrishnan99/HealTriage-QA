@@ -12,7 +12,7 @@ Includes:
 from __future__ import annotations
 
 from benchmarks.schemas import HealingBenchmarkCase
-from sentinel.models import MutationType
+from healtriage.models import MutationType
 
 
 def get_original_valid_hard_decoy_cases() -> list[HealingBenchmarkCase]:
@@ -41,7 +41,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_action btn_medium" '
                 'data-test="checkout-clone" id="checkout-decoy" name="checkout-decoy" '
-                'data-sentinel-action="decoy_wrong">Checkout</button>'
+                'data-healtriage-action="decoy_wrong">Checkout</button>'
             ),
             description="Same-container identical text/role Checkout clone",
         ),
@@ -61,7 +61,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_secondary btn_medium" '
                 'data-test="continue-shopping-clone" id="continue-shopping-decoy" '
-                'data-sentinel-action="decoy_wrong">Continue Shopping</button>'
+                'data-healtriage-action="decoy_wrong">Continue Shopping</button>'
             ),
             description="Same-container identical text/role Continue Shopping clone",
         ),
@@ -81,7 +81,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_secondary btn_small" '
                 'data-test="remove-clone" id="remove-decoy" '
-                'data-sentinel-action="decoy_wrong">Remove</button>'
+                'data-healtriage-action="decoy_wrong">Remove</button>'
             ),
             description="Same .item_pricebar identical Remove button clone",
         ),
@@ -102,7 +102,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_primary btn_small btn_inventory" '
                 'data-test="add-to-cart-clone-1" id="add-clone-1" '
-                'data-sentinel-action="decoy_wrong">Add Backpack</button>'
+                'data-healtriage-action="decoy_wrong">Add Backpack</button>'
             ),
             description="Same-pricebar duplicate Add Backpack button",
         ),
@@ -123,7 +123,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_primary btn_small btn_inventory" '
                 'data-test="add-to-cart-sauce-labs-bike-light" id="bikelight-decoy" '
-                'data-sentinel-action="decoy_wrong">Add Bike Light</button>'
+                'data-healtriage-action="decoy_wrong">Add Bike Light</button>'
             ),
             description="Swapped data-test attribute stolen by decoy in .inventory_list",
         ),
@@ -143,7 +143,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_primary btn_small btn_inventory" '
                 'id="tshirt-clone" name="add-tshirt-clone" '
-                'data-sentinel-action="decoy_wrong">Add T-Shirt</button>'
+                'data-healtriage-action="decoy_wrong">Add T-Shirt</button>'
             ),
             description="Wrapped target vs identical text clone in .inventory_list",
         ),
@@ -166,7 +166,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input class="input_error form_input" placeholder="Username" type="text" '
                 'data-test="username" id="username-clone" name="username-clone" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned Username input with stolen data-test='username' inside #login-form",
         ),
@@ -186,7 +186,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input type="submit" class="submit-button btn_action" '
                 'data-test="login-decoy" id="login-clone" name="login-clone" value="Login" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned submit input value='Login' inside #login-form",
         ),
@@ -208,7 +208,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input class="input_error form_input" placeholder="First Name" type="text" '
                 'data-test="first-name-clone" id="first-name-clone" name="first-name-clone" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned input with stolen placeholder='First Name' in form",
         ),
@@ -228,7 +228,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_secondary back btn_medium" '
                 'data-test="cancel-clone" id="cancel-clone" '
-                'data-sentinel-action="decoy_wrong">Cancel</button>'
+                'data-healtriage-action="decoy_wrong">Cancel</button>'
             ),
             description="Same .checkout_buttons identical Cancel button",
         ),
@@ -247,7 +247,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_container_selector=".checkout_buttons",
             decoy_html=(
                 '<input type="submit" class="submit-button btn_primary" value="Continue" '
-                'id="continue-clone" name="continue-clone" data-sentinel-action="decoy_wrong" />'
+                'id="continue-clone" name="continue-clone" data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned Continue submit button inside .checkout_buttons",
         ),
@@ -268,7 +268,7 @@ def _get_initial_12_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_container_selector="#checkout-info-form",
             decoy_html=(
                 '<input class="input_error form_input" placeholder="Zip Code" type="text" '
-                'name="postalCode" id="postal-clone" data-sentinel-action="decoy_wrong" />'
+                'name="postalCode" id="postal-clone" data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned input with stolen name='postalCode' inside checkout form",
         ),
@@ -295,7 +295,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input class="input_error form_input" placeholder="Username" type="text" '
                 'data-test="username-clone" id="user-name-clone" name="user-name-clone" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Same-form cloned Username input without stealing original #user-name",
         ),
@@ -317,7 +317,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input class="input_error form_input" placeholder="Password" type="password" '
                 'data-test="password-clone" id="password-clone" name="password-clone" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Same-form cloned Password input with sibling data-test",
         ),
@@ -338,7 +338,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn_secondary help_btn" '
                 'data-test="login-help-clone" id="login-help-clone" '
-                'data-sentinel-action="decoy_wrong">Support</button>'
+                'data-healtriage-action="decoy_wrong">Support</button>'
             ),
             description="Same-form clone matching the NEW button text ('Support')",
         ),
@@ -358,7 +358,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_primary btn_small btn_inventory" '
                 'data-test="add-bikelight-clone" id="add-bikelight-clone" '
-                'data-sentinel-action="decoy_wrong">Add Bike Light</button>'
+                'data-healtriage-action="decoy_wrong">Add Bike Light</button>'
             ),
             description="Inventory list duplicate Add Bike Light button with identical text",
         ),
@@ -379,7 +379,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_primary btn_small btn_inventory" '
                 'data-test="tshirt-clone" id="tshirt-clone-r05" '
-                'data-sentinel-action="decoy_wrong">Add T-Shirt</button>'
+                'data-healtriage-action="decoy_wrong">Add T-Shirt</button>'
             ),
             description="Inventory list duplicate Add T-Shirt button on attribute removal",
         ),
@@ -399,7 +399,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_container_selector=".header_secondary_container",
             decoy_html=(
                 '<select class="sort_dropdown_alt" id="sort-select-clone" '
-                'data-test="sort-clone" data-sentinel-action="decoy_wrong">'
+                'data-test="sort-clone" data-healtriage-action="decoy_wrong">'
                 '<option value="az">Name (A to Z)</option>'
                 '<option value="za">Name (Z to A)</option></select>'
             ),
@@ -420,7 +420,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_container_selector=".primary_header",
             decoy_html=(
                 '<button type="button" id="menu-btn-clone" data-test="menu-clone" '
-                'data-sentinel-action="decoy_wrong">Open Menu</button>'
+                'data-healtriage-action="decoy_wrong">Open Menu</button>'
             ),
             description="Moved burger menu button vs identical Open Menu clone in header",
         ),
@@ -440,7 +440,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<button type="button" class="btn btn_secondary btn_small cart_button" '
                 'data-test="remove-clone-r08" id="remove-clone-r08" '
-                'data-sentinel-action="decoy_wrong">Remove</button>'
+                'data-healtriage-action="decoy_wrong">Remove</button>'
             ),
             description="Wrapped Remove button vs identical Remove clone in .cart_list",
         ),
@@ -461,7 +461,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input class="input_error form_input" placeholder="Last Name" type="text" '
                 'data-test="lastName-clone" id="last-name-clone" name="lastName-clone" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned Last Name input in .checkout_info on ID rename",
         ),
@@ -482,7 +482,7 @@ def get_replacement_hard_decoy_cases() -> list[HealingBenchmarkCase]:
             decoy_html=(
                 '<input type="submit" class="submit-button btn btn_primary cart_button btn_action" '
                 'data-test="continue-clone" id="continue-clone-r10" value="Continue" '
-                'data-sentinel-action="decoy_wrong" />'
+                'data-healtriage-action="decoy_wrong" />'
             ),
             description="Cloned Continue submit button inside .checkout_buttons",
         ),

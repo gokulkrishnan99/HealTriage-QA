@@ -16,11 +16,11 @@ from benchmarks.datasets.triage_kafka_cases import (
     get_kafka_triage_cases,
 )
 from benchmarks.metrics import compute_calibration_ece, compute_classification_metrics, wilson_ci
-from sentinel.agents.healing import RankingMode
-from sentinel.agents.kafka_plugin import KafkaEventEvidenceProvider
-from sentinel.agents.triage import FailureTriageAgent
-from sentinel.config import SentinelSettings
-from sentinel.llm.anthropic_adapter import AnthropicLLMAdapter, CostCapExceededError
+from healtriage.agents.healing import RankingMode
+from healtriage.agents.kafka_plugin import KafkaEventEvidenceProvider
+from healtriage.agents.triage import FailureTriageAgent
+from healtriage.config import HealTriageSettings
+from healtriage.llm.anthropic_adapter import AnthropicLLMAdapter, CostCapExceededError
 
 
 def load_dotenv_api_key(env_path: Path) -> str | None:
@@ -108,7 +108,7 @@ def run_real_model_benchmarks(
     adapter: AnthropicLLMAdapter | None = None,
 ) -> dict[str, Any]:
     """Run opt-in real Anthropic evaluations within a strict USD cost cap."""
-    settings = SentinelSettings.from_env()
+    settings = HealTriageSettings.from_env()
     cap_usd = max_cost_usd if max_cost_usd is not None else settings.max_cost_usd
 
     if adapter is None:
@@ -133,8 +133,8 @@ def run_real_model_benchmarks(
     pages_dir = repo_root / "benchmarks" / "fixtures" / "pages"
     events_file = repo_root / "benchmarks" / "fixtures" / "events" / "simulated_order_events.json"
 
-    from sentinel.agents.event_plugin import SimulatedEventEvidenceProvider
-    from sentinel.models import FailureCategory
+    from healtriage.agents.event_plugin import SimulatedEventEvidenceProvider
+    from healtriage.models import FailureCategory
 
     labels = [cat.value for cat in FailureCategory]
     partial = False

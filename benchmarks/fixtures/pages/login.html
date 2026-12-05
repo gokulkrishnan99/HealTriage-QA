@@ -12,28 +12,28 @@
         <div class="form_column">
           <form id="login-form" onsubmit="return false;">
             <div class="form_group">
-              <input class="input_error form_input" placeholder="Username" type="text" data-test="username" id="user-name" name="user-name" value="" data-sentinel-action="fill_username" />
+              <input class="input_error form_input" placeholder="Username" type="text" data-test="username" id="user-name" name="user-name" value="" data-healtriage-action="fill_username" />
             </div>
             <div class="form_group">
-              <input class="input_error form_input" placeholder="Password" type="password" data-test="password" id="password" name="password" value="" data-sentinel-action="fill_password" />
+              <input class="input_error form_input" placeholder="Password" type="password" data-test="password" id="password" name="password" value="" data-healtriage-action="fill_password" />
             </div>
             <div class="error-message-container"></div>
-            <input type="submit" class="submit-button btn_action" data-test="login-button" id="login-button" name="login-button" value="Login" data-sentinel-action="click_login" />
-            <button type="button" class="btn_secondary help_btn" data-test="login-help" id="login-help-btn" name="login-help" data-sentinel-action="click_login_help">Help</button>
+            <input type="submit" class="submit-button btn_action" data-test="login-button" id="login-button" name="login-button" value="Login" data-healtriage-action="click_login" />
+            <button type="button" class="btn_secondary help_btn" data-test="login-help" id="login-help-btn" name="login-help" data-healtriage-action="click_login_help">Help</button>
           </form>
         </div>
       </div>
     </div>
   </div>
-  <div id="sentinel-action-log" data-last-action="">none</div>
+  <div id="healtriage-action-log" data-last-action="">none</div>
   <script>
     document.addEventListener("click", (e) => {
-      const el = e.target.closest("[data-sentinel-action]");
-      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+      const el = e.target.closest("[data-healtriage-action]");
+      if (el) document.getElementById("healtriage-action-log").setAttribute("data-last-action", el.getAttribute("data-healtriage-action"));
     });
     document.addEventListener("input", (e) => {
-      const el = e.target.closest("[data-sentinel-action]");
-      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+      const el = e.target.closest("[data-healtriage-action]");
+      if (el) document.getElementById("healtriage-action-log").setAttribute("data-last-action", el.getAttribute("data-healtriage-action"));
     });
   </script>
 </body>

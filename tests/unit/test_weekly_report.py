@@ -1,4 +1,4 @@
-"""Unit & static workflow validation tests for `sentinel report`."""
+"""Unit & static workflow validation tests for `healtriage report`."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ import yaml
 from benchmarks.schemas import BaselineSummary
 from benchmarks.storage import BenchmarkStore
 
-from sentinel.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
-from sentinel.cli import main as cli_main
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.models import EvidencePointer, ExplainabilityRecord, FailureCategory
-from sentinel.reporting.weekly_report import generate_weekly_report
+from healtriage.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
+from healtriage.cli import main as cli_main
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.models import EvidencePointer, ExplainabilityRecord, FailureCategory
+from healtriage.reporting.weekly_report import generate_weekly_report
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -127,7 +127,7 @@ def test_weekly_report_populated_sql_sources_escaping_and_redaction(tmp_path: Pa
     assert "<script>" not in html_out
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_out
 
-    # Verify CLI `sentinel report` succeeds cleanly
+    # Verify CLI `healtriage report` succeeds cleanly
     rc = cli_main(
         [
             "report",
@@ -150,7 +150,7 @@ def test_github_workflows_statically_valid_and_read_only_on_main() -> None:
     assert "weekly-report" in weekly_wf["jobs"]
     steps = weekly_wf["jobs"]["weekly-report"]["steps"]
     script_text = " ".join(str(s.get("run", "")) + str(s.get("uses", "")) for s in steps)
-    assert "sentinel report" in script_text
+    assert "healtriage report" in script_text
     assert "upload-artifact" in script_text
     assert "git push" not in script_text
 

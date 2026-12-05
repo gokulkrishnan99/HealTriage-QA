@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: SentinelAI-QA
+  - name: HealTriage-QA
     orgId: 1
-    folder: SentinelAI-QA
+    folder: HealTriage-QA
     type: file
     disableDeletion: false
     editable: true

@@ -6,18 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from sentinel.agents.code_review import CodeReviewResult
-from sentinel.agents.test_generation import (
+from healtriage.agents.code_review import CodeReviewResult
+from healtriage.agents.test_generation import (
     GeneratedTestCase,
     StoryGenerationResult,
     TestValidationOutcome,
 )
-from sentinel.automation.pr_client import (
+from healtriage.automation.pr_client import (
     DryRunGitHubPRClient,
     RestGitHubPRClient,
     build_pr_draft_from_generation,
 )
-from sentinel.models import DecisionAction, EvidencePointer, ExplainabilityRecord
+from healtriage.models import DecisionAction, EvidencePointer, ExplainabilityRecord
 
 
 def _sample_generation_result() -> StoryGenerationResult:
@@ -93,14 +93,12 @@ def test_dry_run_pr_client_writes_files_with_banner_and_rest_client_refuses_by_d
     assert "+++ b/tests/generated/test_gen_story_1.py" in patch_text
 
     # Rest client refuses without execute_live=True
-    rest_safe = RestGitHubPRClient(owner="gokulkrishnan99", repo="sentinel-ai-qa")
+    rest_safe = RestGitHubPRClient(owner="gokulkrishnan99", repo="healtriage-qa")
     with pytest.raises(RuntimeError, match="execute_live=True"):
         rest_safe.submit_pr(draft)
 
     # Rest client with execute_live=True still requires GITHUB_TOKEN
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-    rest_live = RestGitHubPRClient(
-        owner="gokulkrishnan99", repo="sentinel-ai-qa", execute_live=True
-    )
+    rest_live = RestGitHubPRClient(owner="gokulkrishnan99", repo="healtriage-qa", execute_live=True)
     with pytest.raises(RuntimeError, match="GITHUB_TOKEN"):
         rest_live.submit_pr(draft)

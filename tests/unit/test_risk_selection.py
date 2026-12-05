@@ -16,7 +16,7 @@ from benchmarks.datasets.risk_replay_history import (
     generate_simulated_change_history,
 )
 
-from sentinel.agents.risk_selection import (
+from healtriage.agents.risk_selection import (
     RiskSelectionAgent,
     RiskSelectionRequest,
     RiskTestMetadata,
@@ -24,11 +24,11 @@ from sentinel.agents.risk_selection import (
     compute_flip_rate,
     fit_risk_weights,
 )
-from sentinel.cli import discover_repo_test_universe, parse_budget_spec
-from sentinel.cli import main as cli_main
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.llm import MockLLMAdapter
-from sentinel.models import LLMProvider
+from healtriage.cli import discover_repo_test_universe, parse_budget_spec
+from healtriage.cli import main as cli_main
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.llm import MockLLMAdapter
+from healtriage.models import LLMProvider
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -266,7 +266,7 @@ def test_cli_select_and_static_pr_workflow(tmp_path: Path) -> None:
         (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     steps = ci_cfg["jobs"]["e2e"]["steps"]
-    assert any("sentinel select" in str(st.get("run", "")) for st in steps)
+    assert any("healtriage select" in str(st.get("run", "")) for st in steps)
     assert LLMProvider.MOCK == "mock"
 
     discovered = discover_repo_test_universe(test_paths=("tests/unit/test_scaffold.py",))

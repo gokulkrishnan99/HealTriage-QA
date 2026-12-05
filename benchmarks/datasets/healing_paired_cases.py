@@ -2,7 +2,7 @@
 
 Contains 6 cases per each of the 7 Chaos DOM Mutator types (42 total) across
 login, inventory, cart, and checkout_step_one. Every case defines BOTH a live
-SauceDemo post-action DOM assertion (never referencing data-sentinel-gt) AND
+SauceDemo post-action DOM assertion (never referencing data-healtriage-gt) AND
 the matching offline HTML replay case so replay upper-bound vs. live reality can
 be measured side-by-side on identical mutations.
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from benchmarks.schemas import HealingBenchmarkCase
-from sentinel.models import MutationType
+from healtriage.models import MutationType
 
 
 class PairedHealingCase(BaseModel):

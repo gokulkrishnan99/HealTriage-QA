@@ -8,11 +8,11 @@ from pathlib import Path
 from benchmarks.baselines.code_review_baselines import run_code_review_benchmark
 from benchmarks.datasets.code_review_cases import get_code_review_benchmark_cases
 
-from sentinel.agents.code_review import CodeReviewAgent, LLMCodeReviewOutput
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.llm import MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
-from sentinel.llm.prompts import load_prompt
-from sentinel.validation.sanitizer import DOMSanitizer
+from healtriage.agents.code_review import CodeReviewAgent, LLMCodeReviewOutput
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.llm import MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
+from healtriage.llm.prompts import load_prompt
+from healtriage.validation.sanitizer import DOMSanitizer
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,11 +35,11 @@ def test_deterministic_review_rules_and_clean_hard_negatives(tmp_path: Path) -> 
     res = agent.review(dirty, file_path="tests/generated/test_bad.py")
     rule_ids = {f.rule_id for f in res.findings}
     assert {
-        "SENTINEL-R001",
-        "SENTINEL-R002",
-        "SENTINEL-R003",
-        "SENTINEL-R004",
-        "SENTINEL-R005",
+        "HEALTRIAGE-R001",
+        "HEALTRIAGE-R002",
+        "HEALTRIAGE-R003",
+        "HEALTRIAGE-R004",
+        "HEALTRIAGE-R005",
     } <= rule_ids
     assert res.passed_clean is False
     assert store.get_decision(res.explainability.decision_id) is not None
@@ -74,7 +74,7 @@ def test_ambiguous_snippet_routes_to_llm_only_when_no_deterministic_rule_fires()
         ambiguous_findings=[
             {
                 "line": 2,
-                "rule_id": "SENTINEL-R000",
+                "rule_id": "HEALTRIAGE-R000",
                 "severity": "info",
                 "message": "TODO marker indicates unfinished edge-case coverage.",
                 "suggested_fix": "Split empty-cart check into a dedicated negative test.",

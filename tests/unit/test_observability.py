@@ -13,15 +13,15 @@ from benchmarks.storage import BenchmarkStore
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from sentinel.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
-from sentinel.agents.healing import HealRequest, LocatorHealingAgent, RankingMode
-from sentinel.agents.triage import FailureTriageAgent, TriageInput
-from sentinel.api.app import create_app
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.models import ElementFingerprint, ExplainabilityRecord, FailureCategory
-from sentinel.observability.metrics import EXPORTED_METRIC_NAMES, sanitize_metric_label
-from sentinel.observability.tracing import JSONLSpanExporter, configure_tracing
-from sentinel.validation.gate import ActionSpec, LocatorValidationGate
+from healtriage.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
+from healtriage.agents.healing import HealRequest, LocatorHealingAgent, RankingMode
+from healtriage.agents.triage import FailureTriageAgent, TriageInput
+from healtriage.api.app import create_app
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.models import ElementFingerprint, ExplainabilityRecord, FailureCategory
+from healtriage.observability.metrics import EXPORTED_METRIC_NAMES, sanitize_metric_label
+from healtriage.observability.tracing import JSONLSpanExporter, configure_tracing
+from healtriage.validation.gate import ActionSpec, LocatorValidationGate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -44,10 +44,10 @@ def test_label_hygiene_blocks_selectors_urls_and_pii() -> None:
 
 
 def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
-    k_db = tmp_path / "sentinel.db"
+    k_db = tmp_path / "healtriage.db"
     b_db = tmp_path / "benchmarks.db"
 
-    k_store = KnowledgeStore(db_path=k_db, index_path=tmp_path / "sentinel.faiss")
+    k_store = KnowledgeStore(db_path=k_db, index_path=tmp_path / "healtriage.faiss")
     k_store.record_failure(
         test_id="tests/e2e/test_checkout.py::test_checkout",
         category=FailureCategory.BACKEND,
@@ -142,7 +142,7 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
             gen_tests_accepted_count=16,
             gen_rejection_reasons={"duplicate_coverage": 1},
             gen_mutation_kill_rate=1.0,
-            review_finding_counts={"SENTINEL-R001": 5, "SENTINEL-R002": 5},
+            review_finding_counts={"HEALTRIAGE-R001": 5, "HEALTRIAGE-R002": 5},
         )
     )
 
@@ -158,18 +158,18 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
     for metric_name in EXPORTED_METRIC_NAMES:
         assert metric_name in body, f"Expected exported metric {metric_name} missing from /metrics"
 
-    assert 'sentinel_heal_success_rate{baseline="rules_llm_mock"} 0.867' in body
-    assert "sentinel_test_debt_pending_reviews 1.0" in body
-    assert 'sentinel_risk_score_trend{scope="time_saved_pct"} 68.5' in body
-    assert 'sentinel_risk_score_trend{scope="escape_rate"} 0.04' in body
-    assert 'sentinel_risk_score_trend{scope="apfd"} 0.91' in body
-    assert 'sentinel_generation_stories_total{outcome="blocked_adversarial"} 3.0' in body
-    assert 'sentinel_generation_mutation_kill_rate{baseline="rules_llm_mock"} 1.0' in body
-    assert 'sentinel_code_review_findings_total{rule_id="SENTINEL-R001"} 5.0' in body
-    assert 'sentinel_mcp_calls_total{status="ok",tool="get_quality_report"} 1.0' in body
-    assert 'sentinel_feedback_decisions_total{action="accept",target_type="heal"} 1.0' in body
-    assert 'sentinel_memory_hits_total{outcome="assisted"} 1.0' in body
-    assert 'sentinel_reports_generated_total{format="both",status="ok"} 1.0' in body
+    assert 'healtriage_heal_success_rate{baseline="rules_llm_mock"} 0.867' in body
+    assert "healtriage_test_debt_pending_reviews 1.0" in body
+    assert 'healtriage_risk_score_trend{scope="time_saved_pct"} 68.5' in body
+    assert 'healtriage_risk_score_trend{scope="escape_rate"} 0.04' in body
+    assert 'healtriage_risk_score_trend{scope="apfd"} 0.91' in body
+    assert 'healtriage_generation_stories_total{outcome="blocked_adversarial"} 3.0' in body
+    assert 'healtriage_generation_mutation_kill_rate{baseline="rules_llm_mock"} 1.0' in body
+    assert 'healtriage_code_review_findings_total{rule_id="HEALTRIAGE-R001"} 5.0' in body
+    assert 'healtriage_mcp_calls_total{status="ok",tool="get_quality_report"} 1.0' in body
+    assert 'healtriage_feedback_decisions_total{action="accept",target_type="heal"} 1.0' in body
+    assert 'healtriage_memory_hits_total{outcome="assisted"} 1.0' in body
+    assert 'healtriage_reports_generated_total{format="both",status="ok"} 1.0' in body
     # Strict label hygiene: no selectors, URLs, file paths, test node IDs, or PII in /metrics
     assert "alice@example.com" not in body
     assert "#login-button" not in body
@@ -182,7 +182,7 @@ def test_fastapi_metrics_and_endpoints_from_sqlite(tmp_path: Path) -> None:
 
     html_resp = _call_route(app, "/explainability", limit=100)
     assert html_resp.status_code == 200
-    assert "SentinelAI-QA Explainability Report" in html_resp.body.decode("utf-8")
+    assert "HealTriage-QA Explainability Report" in html_resp.body.decode("utf-8")
 
 
 def test_dashboard_metrics_exist_in_metrics_endpoint_and_static_configs_valid(
@@ -192,7 +192,7 @@ def test_dashboard_metrics_exist_in_metrics_endpoint_and_static_configs_valid(
     services = compose["services"]
     assert {
         "test-runner",
-        "sentinel-api",
+        "healtriage-api",
         "prometheus",
         "grafana",
         "redpanda",
@@ -215,13 +215,13 @@ def test_dashboard_metrics_exist_in_metrics_endpoint_and_static_configs_valid(
     assert ds_cfg["datasources"][0]["uid"] == "Prometheus"
 
     dash = json.loads(
-        (REPO_ROOT / "dashboards" / "sentinel-overview.json").read_text(encoding="utf-8")
+        (REPO_ROOT / "dashboards" / "healtriage-overview.json").read_text(encoding="utf-8")
     )
     queried_metrics: set[str] = set()
     for panel in dash["panels"]:
         for target in panel.get("targets", []):
             expr = str(target.get("expr", ""))
-            queried_metrics.update(re.findall(r"\bsentinel_[a-z0-9_]+\b", expr))
+            queried_metrics.update(re.findall(r"\bhealtriage_[a-z0-9_]+\b", expr))
 
     assert queried_metrics == EXPORTED_METRIC_NAMES
 
@@ -284,9 +284,9 @@ def test_opentelemetry_jsonl_traces_for_triage_heal_and_gate_spans(tmp_path: Pat
         json.loads(line) for line in traces_file.read_text(encoding="utf-8").splitlines() if line
     ]
     span_names = {entry["name"] for entry in lines}
-    assert "sentinel.triage" in span_names
-    assert "sentinel.heal" in span_names
-    assert "sentinel.validation_gate" in span_names
+    assert "healtriage.triage" in span_names
+    assert "healtriage.heal" in span_names
+    assert "healtriage.validation_gate" in span_names
     for gate_name in (
         "unique_match",
         "visible",
@@ -295,4 +295,4 @@ def test_opentelemetry_jsonl_traces_for_triage_heal_and_gate_spans(tmp_path: Pat
         "action_succeeds",
         "post_action_state_matches",
     ):
-        assert f"sentinel.gate.{gate_name}" in span_names
+        assert f"healtriage.gate.{gate_name}" in span_names

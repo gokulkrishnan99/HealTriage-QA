@@ -251,7 +251,7 @@ def render_risk_comparison_table(
         (f"{prefix}_smoke_only:none", "Smoke-Only"),
         (f"{prefix}_path_heuristic:none", "Path Heuristic (Static Map + Smoke)"),
         (f"{prefix}_recently_failed:none", "Recently-Failed-First (+ Smoke)"),
-        (f"{prefix}_agent:deterministic", "Sentinel Risk Agent (Causal + Flaky Filter)"),
+        (f"{prefix}_agent:deterministic", "HealTriage Risk Agent (Causal + Flaky Filter)"),
     )
     sample_extra = next((extra_stats[k] for k, _ in order if k in extra_stats), {})
     tot_tests = int(sample_extra.get("total_tests", 108))  # type: ignore[call-overload]

@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from sentinel.config import SentinelSettings
-from sentinel.llm import (
+from healtriage.config import HealTriageSettings
+from healtriage.llm import (
     AnthropicLLMAdapter,
     LLMRequest,
     MockBehavior,
@@ -19,7 +19,7 @@ from sentinel.llm import (
     compute_prompt_hash,
     create_llm_adapter,
 )
-from sentinel.models import LLMProvider
+from healtriage.models import LLMProvider
 
 
 class _HealCandidate(BaseModel):
@@ -125,19 +125,19 @@ def test_mock_adapter_malformed_and_fixture_only_and_wrong_rate() -> None:
 
 
 def test_create_llm_adapter_factory_providers(tmp_path: Path) -> None:
-    mock_settings = SentinelSettings(llm_provider=LLMProvider.MOCK)
+    mock_settings = HealTriageSettings(llm_provider=LLMProvider.MOCK)
     mock_adapter = create_llm_adapter(mock_settings, fixtures_path=tmp_path / "missing.json")
     assert mock_adapter.provider_name == "mock"
     assert mock_adapter.model_name == "mock-llm-v1"
 
-    anth_settings = SentinelSettings(llm_provider=LLMProvider.ANTHROPIC)
+    anth_settings = HealTriageSettings(llm_provider=LLMProvider.ANTHROPIC)
     anth_adapter = create_llm_adapter(anth_settings)
     assert isinstance(anth_adapter, AnthropicLLMAdapter)
     assert anth_adapter.provider_name == "anthropic"
     with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
         anth_adapter.complete(LLMRequest(prompt_version="v1", user_prompt="hi"))
 
-    ollama_settings = SentinelSettings(llm_provider=LLMProvider.OLLAMA)
+    ollama_settings = HealTriageSettings(llm_provider=LLMProvider.OLLAMA)
     ollama_adapter = create_llm_adapter(ollama_settings)
     assert isinstance(ollama_adapter, OllamaLLMAdapter)
     assert ollama_adapter.provider_name == "ollama"

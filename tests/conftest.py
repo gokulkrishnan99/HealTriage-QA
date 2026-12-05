@@ -1,4 +1,4 @@
-"""Pytest fixtures and Playwright failure-artifact capture for SentinelAI-QA."""
+"""Pytest fixtures and Playwright failure-artifact capture for HealTriage-QA."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
 
-from sentinel.config import SentinelSettings, load_app_profile
-from sentinel.engine.artifacts import PageEventCollector, save_failure_artifacts
-from sentinel.engine.pages import CartPage, CheckoutPage, InventoryPage, LoginPage
-from sentinel.engine.replay import PageReplayManager
-from sentinel.models import AppProfile
+from healtriage.config import HealTriageSettings, load_app_profile
+from healtriage.engine.artifacts import PageEventCollector, save_failure_artifacts
+from healtriage.engine.pages import CartPage, CheckoutPage, InventoryPage, LoginPage
+from healtriage.engine.replay import PageReplayManager
+from healtriage.models import AppProfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,15 +38,15 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> 
 
 
 @pytest.fixture(scope="session")
-def sentinel_settings() -> SentinelSettings:
-    """Session-scoped SentinelSettings loaded from environment."""
-    return SentinelSettings.from_env()
+def healtriage_settings() -> HealTriageSettings:
+    """Session-scoped HealTriageSettings loaded from environment."""
+    return HealTriageSettings.from_env()
 
 
 @pytest.fixture(scope="session")
-def app_profile(sentinel_settings: SentinelSettings) -> AppProfile:
+def app_profile(healtriage_settings: HealTriageSettings) -> AppProfile:
     """Session-scoped target application profile loaded from YAML."""
-    profile_path = Path(sentinel_settings.app_profile_path)
+    profile_path = Path(healtriage_settings.app_profile_path)
     if not profile_path.is_absolute():
         profile_path = REPO_ROOT / profile_path
     return load_app_profile(profile_path)
@@ -114,7 +114,7 @@ def page(
     pw_page.set_default_timeout(10_000)
     page_collector.attach(pw_page)
 
-    replay_dir_raw = os.environ.get("SENTINEL_REPLAY_DIR", "").strip()
+    replay_dir_raw = os.environ.get("HEALTRIAGE_REPLAY_DIR", "").strip()
     if replay_dir_raw:
         replay_dir = Path(replay_dir_raw)
         route_map: dict[str, Path] = {}

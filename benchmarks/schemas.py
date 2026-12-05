@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for the SentinelAI-QA evaluation harness."""
+"""Pydantic v2 schemas for the HealTriage-QA evaluation harness."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
-from sentinel.models import FailureCategory, MutationType
+from healtriage.models import FailureCategory, MutationType
 
 
 class HealingBenchmarkCase(BaseModel):

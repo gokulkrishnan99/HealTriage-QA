@@ -1,4 +1,4 @@
-"""Unit, security, contract, and stdio subprocess E2E tests for sentinel-mcp."""
+"""Unit, security, contract, and stdio subprocess E2E tests for healtriage-mcp."""
 
 from __future__ import annotations
 
@@ -15,15 +15,15 @@ from benchmarks.storage import BenchmarkStore
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from sentinel.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.mcp.server import (
+from healtriage.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.mcp.server import (
     TOOL_REGISTRY,
     MCPServerContext,
     build_stripped_server_env,
     invoke_tool_sync,
 )
-from sentinel.models import (
+from healtriage.models import (
     ElementFingerprint,
     EvidencePointer,
     ExplainabilityRecord,
@@ -244,7 +244,7 @@ def test_mcp_stdio_subprocess_client_stripped_env_all_tools(
             command=sys.executable,
             args=[
                 "-m",
-                "sentinel.mcp.server",
+                "healtriage.mcp.server",
                 "--knowledge-db",
                 str(ctx.knowledge_db),
                 "--benchmarks-db",

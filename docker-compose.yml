@@ -1,4 +1,4 @@
-name: sentinel-ai-qa
+name: healtriage-qa
 
 services:
   test-runner:
@@ -6,28 +6,28 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     environment:
-      SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-mock}
-      SENTINEL_APP_PROFILE: ${SENTINEL_APP_PROFILE:-apps/saucedemo.yaml}
-      SENTINEL_HEAL_CONFIDENCE_THRESHOLD: ${SENTINEL_HEAL_CONFIDENCE_THRESHOLD:-0.85}
-      SENTINEL_HEAL_MODE: ${SENTINEL_HEAL_MODE:-suggest_patch}
-      SENTINEL_REDACT_PII: ${SENTINEL_REDACT_PII:-true}
+      HEALTRIAGE_LLM_PROVIDER: ${HEALTRIAGE_LLM_PROVIDER:-mock}
+      HEALTRIAGE_APP_PROFILE: ${HEALTRIAGE_APP_PROFILE:-apps/saucedemo.yaml}
+      HEALTRIAGE_HEAL_CONFIDENCE_THRESHOLD: ${HEALTRIAGE_HEAL_CONFIDENCE_THRESHOLD:-0.85}
+      HEALTRIAGE_HEAL_MODE: ${HEALTRIAGE_HEAL_MODE:-suggest_patch}
+      HEALTRIAGE_REDACT_PII: ${HEALTRIAGE_REDACT_PII:-true}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - ./allure-results:/app/allure-results
       - ./test-results:/app/test-results
       - ./data:/app/data
 
-  sentinel-api:
+  healtriage-api:
     build:
       context: .
       dockerfile: docker/Dockerfile
-    command: ["uvicorn", "sentinel.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["uvicorn", "healtriage.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "8000:8000"
     environment:
-      SENTINEL_DB_PATH: /app/data/sentinel.db
-      SENTINEL_BENCHMARKS_DB_PATH: /app/data/benchmarks.db
-      SENTINEL_OTEL_JSONL: /app/data/traces.jsonl
+      HEALTRIAGE_DB_PATH: /app/data/healtriage.db
+      HEALTRIAGE_BENCHMARKS_DB_PATH: /app/data/benchmarks.db
+      HEALTRIAGE_OTEL_JSONL: /app/data/traces.jsonl
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
       - ./data:/app/data
@@ -39,7 +39,7 @@ services:
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
-      - sentinel-api
+      - healtriage-api
 
   grafana:
     image: grafana/grafana:11.3.1
@@ -47,10 +47,10 @@ services:
       - "3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-sentinel}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-healtriage}
     volumes:
       - ./dashboards/provisioning:/etc/grafana/provisioning:ro
-      - ./dashboards/sentinel-overview.json:/etc/grafana/provisioning/dashboards/json/sentinel-overview.json:ro
+      - ./dashboards/healtriage-overview.json:/etc/grafana/provisioning/dashboards/json/healtriage-overview.json:ro
     depends_on:
       - prometheus
 
@@ -81,7 +81,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     profiles: ["kafka"]
-    command: ["python", "-m", "sentinel.engine.kafka_demo"]
+    command: ["python", "-m", "healtriage.engine.kafka_demo"]
     environment:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     depends_on:

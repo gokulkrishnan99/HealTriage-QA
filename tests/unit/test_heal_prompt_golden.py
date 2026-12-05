@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sentinel.agents.healing import LLMHealRerankOutput
-from sentinel.llm import (
+from healtriage.agents.healing import LLMHealRerankOutput
+from healtriage.llm import (
     LLMRequest,
     MockBehavior,
     MockFixtureEntry,
     MockLLMAdapter,
     compute_prompt_hash,
 )
-from sentinel.llm.prompts import load_prompt
-from sentinel.validation import DOMSanitizer
+from healtriage.llm.prompts import load_prompt
+from healtriage.validation import DOMSanitizer
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"

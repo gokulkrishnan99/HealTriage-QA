@@ -9,9 +9,9 @@ from __future__ import annotations
 import json
 
 from benchmarks.datasets.triage_cases import TriageBenchmarkRecord
-from sentinel.agents.kafka_plugin import KafkaMessageEnvelope
-from sentinel.agents.triage import TriageInput
-from sentinel.models import FailureCategory
+from healtriage.agents.kafka_plugin import KafkaMessageEnvelope
+from healtriage.agents.triage import TriageInput
+from healtriage.models import FailureCategory
 
 
 def get_kafka_replay_envelopes() -> list[KafkaMessageEnvelope]:

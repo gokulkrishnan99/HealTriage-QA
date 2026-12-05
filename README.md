@@ -1,13 +1,13 @@
-# SentinelAI-QA
+# HealTriage-QA
 
-[![CI Baseline](https://github.com/gokulkrishnan99/sentinel-ai-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/gokulkrishnan99/sentinel-ai-qa/actions/workflows/ci.yml) *(`NOT RUN ON GITHUB` until first push)*
+[![CI Baseline](https://github.com/gokulkrishnan99/healtriage-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/gokulkrishnan99/healtriage-qa/actions/workflows/ci.yml) *(`NOT RUN ON GITHUB` until first push)*
 
-> Deterministic-gated Playwright failure triage, locator healing, risk-based test selection, and test-generation harness built to measure where rules end, where LLMs help, and where validation gates catch failures before they land.
+> Validated, benchmarked AI agents for test failure triage, locator healing, and risk-based test selection.
 
 ## What This Is and Is Not
 
 - **What this is:** A **measured engineering prototype** for UI test automation with rules-first triage, DOM fingerprint + embedding + LLM locator healing behind a 6-point Playwright validation gate, AST/subprocess-sandboxed test generation, deterministic code review, read-only SQLite/stdio MCP Q&A, and reproducible benchmark harnesses with Wilson 95% intervals.
-- **What this is not:** A **production-proven tool**. Most AI evaluations use a deterministic **mock LLM** (`LLM_PROVIDER=mock`); real-model runs (`Rules + Anthropic Claude` and `Rules + Ollama (Local)`) are **optional future work** and remain **`not yet measured`** (`ANTHROPIC_API_KEY` not configured; zero paid API calls run). Risk-selection metrics come from a **simulated 64-commit change history** (`is_simulated=True`), feedback loops use a **simulated reviewer policy**, Kafka evidence uses **replayed JSON envelopes**, and external infrastructure (`Docker Compose / Prometheus / Grafana / Redpanda`, `GitHub Actions`, `Claude Desktop / Claude Code` MCP client interop) is explicitly marked `NOT RUNTIME-VERIFIED` / `NOT RUN ON GITHUB` below.
+- **What this is not:** A **production-proven tool**. Most AI evaluations use a deterministic **mock LLM** (`HEALTRIAGE_LLM_PROVIDER=mock`); real-model runs (`Rules + Anthropic Claude` and `Rules + Ollama (Local)`) are **optional future work** and remain **`not yet measured`** (`ANTHROPIC_API_KEY` not configured; zero paid API calls run). Risk-selection metrics come from a **simulated 64-commit change history** (`is_simulated=True`), feedback loops use a **simulated reviewer policy**, Kafka evidence uses **replayed JSON envelopes**, and external infrastructure (`Docker Compose / Prometheus / Grafana / Redpanda`, `GitHub Actions`, `Claude Desktop / Claude Code` MCP client interop) is explicitly marked `NOT RUNTIME-VERIFIED` / `NOT RUN ON GITHUB` below.
 
 ---
 
@@ -33,23 +33,23 @@
 
 ## 2. 30-Second Offline Replay Demo
 
-![SentinelAI-QA 30-second offline replay healing demo](docs/assets/demo-replay-heal.gif)
+![HealTriage-QA 30-second offline replay healing demo](docs/assets/demo-replay-heal.gif)
 
-*Caption: Offline replay-page run (`benchmarks/fixtures/pages/login.html`, `heal_id_rename_01`) with `LLM_PROVIDER=mock`, Playwright Chaos DOM Mutator, rules-first `FailureTriageAgent` (`locator`, `conf=0.85`), `LocatorHealingAgent` (`role=button[name='Login'i]`, `conf=0.96`), all 6 `LocatorValidationGate` checks passing inside Chromium's `render_explainability_html` report, and healed rerun click passing (`30.0s` total; see [90-second demo script & shot list](docs/demo-script-90s.md)).*
+*Caption: Offline replay-page run (`benchmarks/fixtures/pages/login.html`, `heal_id_rename_01`) with `HEALTRIAGE_LLM_PROVIDER=mock`, Playwright Chaos DOM Mutator, rules-first `FailureTriageAgent` (`locator`, `conf=0.85`), `LocatorHealingAgent` (`role=button[name='Login'i]`, `conf=0.96`), all 6 `LocatorValidationGate` checks passing inside Chromium's `render_explainability_html` report, and healed rerun click passing (`30.0s` total; see [90-second demo script & shot list](docs/demo-script-90s.md)).*
 
 ### Grafana & Compose Telemetry Status (`NOT RUNTIME-VERIFIED`)
 
-> **Placeholder:** Grafana dashboards ([dashboards/sentinel-overview.json](dashboards/sentinel-overview.json)) and Prometheus/Redpanda wiring ([docker-compose.yml](docker-compose.yml)) are provisioned as code and statically tested against `/metrics`, but **`NOT RUNTIME-VERIFIED`** because Docker Desktop is unavailable on this host. Insert a real Grafana screenshot here after running `docker compose up -d` per [docs/release-checklist.md](docs/release-checklist.md).
+> **Placeholder:** Grafana dashboards ([dashboards/healtriage-overview.json](dashboards/healtriage-overview.json)) and Prometheus/Redpanda wiring ([docker-compose.yml](docker-compose.yml)) are provisioned as code and statically tested against `/metrics`, but **`NOT RUNTIME-VERIFIED`** because Docker Desktop is unavailable on this host. Insert a real Grafana screenshot here after running `docker compose up -d` per [docs/release-checklist.md](docs/release-checklist.md).
 
 ---
 
 ## 3. Run It in 2 Minutes (Mock LLM, No Docker, No API Key)
 
-Works locally using Python `3.12` or `3.13` (`>=3.12,<3.14` — Python `3.14+` is rejected by `pyproject.toml`) and the deterministic mock LLM (`LLM_PROVIDER=mock`). Set your GitHub owner/repo once in `[tool.sentinel]` inside [pyproject.toml](pyproject.toml) before publishing:
+Works locally using Python `3.12` or `3.13` (`>=3.12,<3.14` — Python `3.14+` is rejected by `pyproject.toml`) and the deterministic mock LLM (`HEALTRIAGE_LLM_PROVIDER=mock`). Set your GitHub owner/repo once in `[tool.healtriage]` inside [pyproject.toml](pyproject.toml) before publishing:
 
 ```bash
-git clone https://github.com/gokulkrishnan99/sentinel-ai-qa.git
-cd sentinel-ai-qa
+git clone https://github.com/gokulkrishnan99/healtriage-qa.git
+cd healtriage-qa
 # Ensure Python 3.12 or 3.13 (e.g., python3.12 on Linux/macOS, `py -3.12` or your 3.12 python.exe on Windows):
 python3.12 -m venv .venv
 # Linux/macOS:        source .venv/bin/activate
@@ -62,8 +62,10 @@ Run the mock-LLM quick-start (uses offline replay fixtures; requires no Docker, 
 ```powershell
 copy .env.example .env            # Linux/macOS: cp .env.example .env
 python -m benchmarks.run --baseline triage --provider mock --no-update-readme
-python -m sentinel.cli ask "What is the current triage accuracy?" --knowledge-db data/knowledge.db --benchmarks-db data/benchmarks.db
-python -m sentinel.reporting.explainability_html
+healtriage ask "What is the current triage accuracy?" --knowledge-db data/knowledge.db --benchmarks-db data/benchmarks.db
+# Windows App Control hosts (if unsigned pip .exe shims are blocked):
+# python -m healtriage.cli ask "What is the current triage accuracy?" --knowledge-db data/knowledge.db --benchmarks-db data/benchmarks.db
+python -m healtriage.reporting.explainability_html
 ```
 
 **Windows Task Runner (Local `.venv`, No `poetry.exe` or Docker Required):**
@@ -136,12 +138,12 @@ Known scope boundaries and dataset caveats are tracked in full in [docs/limitati
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Majority-Class (Triage Floor)** | Acc 14.3% / Held-out F1 3.6% (LLM 0%) | n/a | n/a | n/a | n/a | 0.00 ms / $0.0000 |
 | **No-AI Retry (Heal Floor)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | n/a | n/a | 5.22 ms / $0.0000 |
-| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 102.66 ms / $0.0000 |
-| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 100.46 ms / $0.0000 |
-| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.14 ms / $0.0000 |
-| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.39 ms / $0.0000 |
-| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 103.28 ms / $0.0000 |
-| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 91.33 ms / $0.0000 |
+| **DOM-Similarity Only (No Emb/LLM)** | n/a | 77.5% / Held-out 79.8% (120/120 valid) | 0.0% | 22.5% (Impos 100%) | n/a | 102.05 ms / $0.0000 |
+| **Embeddings Only (HashEmbedder)** | n/a | 85.8% / Held-out 89.3% (120/120 valid) | 0.0% | 14.2% (Impos 100%) | n/a | 97.17 ms / $0.0000 |
+| **Rules-Only (Triage)** | Acc 71.4% / Held-out F1 70.6% (LLM 0%) | n/a | n/a | 37.5% | n/a | 0.15 ms / $0.0000 |
+| **Rules + Mock LLM (Pipeline Validation)** | Acc 94.3% / Held-out F1 94.2% (LLM 38%) | 86.7% / Held-out 90.5% (120/120 valid) | 0.0% | 13.3% (Impos 100%) | 73.1% / 2.4% | 0.33 ms / $0.0000 |
+| **Wrong-LLM Gate Stress Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 99.48 ms / $0.0000 |
+| **Plausible-Wrong LLM Gate Test (Mock)** | n/a | 0.0% / Held-out 0.0% (120/120 valid) | 0.0% | 100.0% (Impos 100%) | n/a | 88.83 ms / $0.0000 |
 | **Rules + Ollama (Local)** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 | **Rules + Anthropic Claude** | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured | not yet measured |
 <!-- BENCHMARK_TABLE_END -->
@@ -195,7 +197,7 @@ Known scope boundaries and dataset caveats are tracked in full in [docs/limitati
 | `rules_llm_wrong_mock` | 110 | 0 | 0 | 0 | 0 | 7 | 5 | 98 |
 | `rules_llm_plausible_wrong` | 110 | 0 | 17 | 0 | 0 | 6 | 0 | 87 |
 
-Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_validation_gate.py) verify all 6 gates independently reject crafted candidates; `test_post_action_assertions_never_reference_ground_truth_or_sentinel_gt` verifies zero oracle leakage.
+Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_validation_gate.py) verify all 6 gates independently reject crafted candidates; `test_post_action_assertions_never_reference_ground_truth_or_healtriage_gt` verifies zero oracle leakage.
 
 #### Risk Selection Baselines (`is_simulated=True`, [risk_replay_history.py](benchmarks/datasets/risk_replay_history.py), Budget `32`)
 
@@ -206,16 +208,16 @@ Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_vali
 | **Smoke-Only (`8` tests)** | 5.6% / 94.4% (`118/125`) | 94.7% / `0.2504` | 5.8% / 94.2% (`130/138`) | 95.1% / `0.2930` |
 | **Path Heuristic** | 36.0% / 64.0% (`80/125`) | 71.5% / `0.5154` | 25.4% / 74.6% (`103/138`) | 75.5% / `0.5218` |
 | **Recently-Failed-First** | 72.8% / 27.2% (`34/125`) | 70.7% / `0.7726` | 66.7% / 33.3% (`46/138`) | 72.9% / `0.7486` |
-| **Sentinel Risk Agent** | **97.6% / 2.4% (`3/125` on `c058`)** | **73.1% / `0.9612`** | **100.0% / 0.0% (`0/138`)** | **78.0% / `0.9673`** |
+| **HealTriage Risk Agent** | **97.6% / 2.4% (`3/125` on `c058`)** | **73.1% / `0.9612`** | **100.0% / 0.0% (`0/138`)** | **78.0% / `0.9673`** |
 
 #### Replayed Kafka Triage, Generation, Review, Q&A & Simulated Feedback
 
-- **Replayed Kafka Envelopes (`10` cases, `kafka_envelope_replay`, [kafka_plugin.py](src/sentinel/agents/kafka_plugin.py)):** `9/10` rule-resolved (`8/8` event rules + `1` locator rule); `triage_kafka_rules_llm:mock` `10/10` (`10.0%` LLM route, ECE `0.1390`), **not live broker**.
+- **Replayed Kafka Envelopes (`10` cases, `kafka_envelope_replay`, [kafka_plugin.py](src/healtriage/agents/kafka_plugin.py)):** `9/10` rule-resolved (`8/8` event rules + `1` locator rule); `triage_kafka_rules_llm:mock` `10/10` (`10.0%` LLM route, ECE `0.1390`), **not live broker**.
 - **Test Generation (`mock`, `not pristine`, `18` stories):** `17/18` (`94.4%`, `[74.2%, 99.0%]`) accepted, `22/22` (`100.0%`, `[85.1%, 100.0%]`) DOM-level mutant kills, `3/3` adversarial prompt-injections blocked pre-LLM, `3/3` ambiguous stories abstained, `12/12` wrong-LLM rejected (`0` leaked).
 - **Code Review (`deterministic`, `not pristine`):** Held-out `24` snippets -> `100.0%` Macro-F1 (`0/8` clean FP, CI `[0.0%, 32.4%]`); Dev `20` snippets -> `97.6%` Macro-F1 (`1/8` clean FP on `R002`).
-- **Ask-the-Run Q&A (`mock`, pipeline validation):** Standard `32/32` (`100.0%`, `not pristine`, `32/32` template matches) vs Blind Paraphrased `7/16` (`43.8%`, `pristine`; `4/12` answerable `33.3%`, `3/4` unanswerable `75.0%`). `Rules + Anthropic Claude` (`--real-model` w/ `SENTINEL_MAX_COST_USD=5.00`) and `Ollama` remain **`not yet measured`**.
+- **Ask-the-Run Q&A (`mock`, pipeline validation):** Standard `32/32` (`100.0%`, `not pristine`, `32/32` template matches) vs Blind Paraphrased `7/16` (`43.8%`, `pristine`; `4/12` answerable `33.3%`, `3/4` unanswerable `75.0%`). `Rules + Anthropic Claude` (`--real-model` w/ `HEALTRIAGE_MAX_COST_USD=5.00`) and `Ollama` remain **`not yet measured`**.
 - **Simulated Feedback Loop (`n=84` held-out):** `no_change` at threshold `0.85` (`trajectory=[0.85, 0.85]`); `90.5%` heal / `0.0%` false heal before and after (`mem_hits=14`, `mem_assisted=8`, **`stale_caught=6/6`**).
-- **Vector Index Equivalence (`numpy` vs `faiss`):** `numpy` is the default vector backend (`SENTINEL_VECTOR_BACKEND=numpy`), matching earlier Phase 3–6 `faiss` metrics (`diff = 0.0%`). Latest local unit suite passed **`94 passed, 0 skipped` (`86.52%` coverage)**, including `test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity`, which confirms the NumPy and FAISS backends return the same top-k sets and scores on tested data while allowing exactly-tied scores to order differently across backends (Linux CI FAISS parity `NOT RUN ON GITHUB`). Local strict `mypy` passed across `56` source files on pure-Python `1.18.2`; **mypy `1.20.2` NOT VERIFIED on this host**.
+- **Vector Index Equivalence (`numpy` vs `faiss`):** `numpy` is the default vector backend (`HEALTRIAGE_VECTOR_BACKEND=numpy`), matching earlier Phase 3–6 `faiss` metrics (`diff = 0.0%`). Latest local unit suite passed **`94 passed, 0 skipped` (`86.52%` coverage)**, including `test_numpy_vector_index_ranking_tie_breaking_and_faiss_parity`, which confirms the NumPy and FAISS backends return the same top-k sets and scores on tested data while allowing exactly-tied scores to order differently across backends (Linux CI FAISS parity `NOT RUN ON GITHUB`). Local strict `mypy` passed across `56` source files on pure-Python `1.18.2`; **mypy `1.20.2` NOT VERIFIED on this host**.
 
 </details>
 
@@ -225,5 +227,5 @@ Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_vali
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **0–8** | Core contracts, SauceDemo E2E, Chaos Mutator, Triage, Healing + 6-point Gate, Observability, Risk Selection, Test Gen + Review, `sentinel-mcp` + Q&A + Feedback Loop + Addendum | Complete |
+| **0–8** | Core contracts, SauceDemo E2E, Chaos Mutator, Triage, Healing + 6-point Gate, Observability, Risk Selection, Test Gen + Review, `healtriage-mcp` + Q&A + Feedback Loop + Addendum | Complete |
 | **9** | Claims audit, README restructure, clean-clone test, 30s replay GIF, 90s demo script, repo hygiene, launch docs, `v0.1.0` tag | Complete |

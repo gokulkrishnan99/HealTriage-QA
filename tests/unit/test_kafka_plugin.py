@@ -12,9 +12,9 @@ from benchmarks.datasets.triage_kafka_cases import (
     get_kafka_triage_cases,
 )
 
-from sentinel.agents import EventEvidenceStatus, KafkaEventEvidenceProvider
-from sentinel.agents.kafka_plugin import parse_kafka_message
-from sentinel.engine.kafka_demo import main as kafka_demo_main
+from healtriage.agents import EventEvidenceStatus, KafkaEventEvidenceProvider
+from healtriage.agents.kafka_plugin import parse_kafka_message
+from healtriage.engine.kafka_demo import main as kafka_demo_main
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

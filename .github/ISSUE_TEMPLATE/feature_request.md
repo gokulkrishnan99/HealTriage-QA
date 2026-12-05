@@ -6,7 +6,7 @@ labels: enhancement
 ---
 
 ### Problem Statement
-What gap or weakness in SentinelAI-QA does this address?
+What gap or weakness in HealTriage-QA does this address?
 
 ### Proposed Change
 Describe the design, validation gate impact, and how held-out evaluation will stay isolated.

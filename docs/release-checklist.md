@@ -13,8 +13,8 @@ GitHub Actions CI uses `pip install -e ".[mcp,dev]"` so publishing does **not** 
   - Run `docker compose up -d` (and `docker compose --profile kafka up -d`) on a host with Docker Desktop/Engine.
   - Verify Prometheus scrapes `/metrics`, Redpanda flows `order-event-demo`, and all 13 panels populate in Grafana. Capture a real screenshot and replace the placeholder in `README.md`.
 - [ ] **4. Optional — Claude Desktop / Claude Code Live MCP Interop (`client interop NOT VERIFIED`):**
-  - Configure `sentinel-mcp` using `docs/mcp-client-setup.md` and test `ask_the_run`, `triage_failure`, and read-only `heal_locator`.
+  - Configure `healtriage-mcp` using `docs/mcp-client-setup.md` and test `ask_the_run`, `triage_failure`, and read-only `heal_locator`.
 - [ ] **5. Optional Future Work — Real-Model Runs (`not yet measured`):**
-  - Add `ANTHROPIC_API_KEY` locally in `.env` (or run Ollama locally) and run `python -m benchmarks.run --real-model` (`SENTINEL_MAX_COST_USD=5.00`). Replace `not yet measured` rows strictly with observed real outputs.
+  - Add `ANTHROPIC_API_KEY` locally in `.env` (or run Ollama locally) and run `python -m benchmarks.run --real-model` (`HEALTRIAGE_MAX_COST_USD=5.00`). Replace `not yet measured` rows strictly with observed real outputs.
 - [ ] **6. Set Owner Config & Create GitHub Repository:**
-  - Confirm `[tool.sentinel]` (`github_owner` / `repo_name`) in `pyproject.toml` and follow [docs/PUBLISH-GUIDE.md](PUBLISH-GUIDE.md) step-by-step.
+  - Confirm `[tool.healtriage]` (`github_owner` / `repo_name`) in `pyproject.toml` and follow [docs/PUBLISH-GUIDE.md](PUBLISH-GUIDE.md) step-by-step.

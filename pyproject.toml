@@ -1,12 +1,12 @@
 [tool.poetry]
-name = "sentinel-ai-qa"
+name = "healtriage-qa"
 version = "0.1.0"
-description = "Self-healing, self-explaining test automation with measured trust."
+description = "Validated, benchmarked AI agents for test failure triage, locator healing, and risk-based test selection."
 authors = ["K Gokulakrishnan <gokulkrishnan99@users.noreply.github.com>"]
 license = "MIT"
 readme = "README.md"
-repository = "https://github.com/gokulkrishnan99/sentinel-ai-qa"
-packages = [{ include = "sentinel", from = "src" }]
+repository = "https://github.com/gokulkrishnan99/healtriage-qa"
+packages = [{ include = "healtriage", from = "src" }]
 
 [tool.poetry.dependencies]
 python = ">=3.12,<3.14"
@@ -39,8 +39,8 @@ mcp = ["mcp"]
 dev = ["ruff", "mypy", "pytest-cov", "types-PyYAML"]
 
 [tool.poetry.scripts]
-sentinel = "sentinel.cli:main"
-sentinel-mcp = "sentinel.mcp.server:main"
+healtriage = "healtriage.cli:main"
+healtriage-mcp = "healtriage.mcp.server:main"
 
 [tool.poetry.group.embeddings]
 optional = true
@@ -55,9 +55,9 @@ pytest-cov = "^6.0"
 pre-commit = "^4.0"
 types-PyYAML = "^6.0.12"
 
-[tool.sentinel]
+[tool.healtriage]
 github_owner = "gokulkrishnan99"
-repo_name = "sentinel-ai-qa"
+repo_name = "healtriage-qa"
 
 [tool.ruff]
 target-version = "py312"
@@ -72,7 +72,7 @@ python_version = "3.12"
 strict = true
 warn_unused_configs = true
 disallow_untyped_defs = true
-packages = ["sentinel"]
+packages = ["healtriage"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
@@ -90,7 +90,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src/sentinel"]
+source = ["src/healtriage"]
 branch = true
 omit = ["*/__init__.py"]
 

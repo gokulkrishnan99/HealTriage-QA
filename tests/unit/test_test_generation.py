@@ -9,22 +9,22 @@ from pathlib import Path
 import pytest
 from benchmarks.datasets.test_generation_stories import get_test_generation_stories
 
-from sentinel.agents.test_generation import (
+from healtriage.agents.test_generation import (
     LLMGeneratedSuiteOutput,
     TestGenerationAgent,
     UserStoryInput,
 )
-from sentinel.engine.buggy_builds import BUILTIN_BUGGY_BUILDS, apply_buggy_build
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.llm import MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
-from sentinel.llm.prompts import load_prompt
-from sentinel.models import DecisionAction
-from sentinel.validation.code_safety import (
+from healtriage.engine.buggy_builds import BUILTIN_BUGGY_BUILDS, apply_buggy_build
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.llm import MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
+from healtriage.llm.prompts import load_prompt
+from healtriage.models import DecisionAction
+from healtriage.validation.code_safety import (
     build_stripped_sandbox_env,
     run_generated_test_in_sandbox,
     validate_generated_test_ast,
 )
-from sentinel.validation.sanitizer import DOMSanitizer
+from healtriage.validation.sanitizer import DOMSanitizer
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PAGES_DIR = REPO_ROOT / "benchmarks" / "fixtures" / "pages"

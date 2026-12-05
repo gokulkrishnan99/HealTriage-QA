@@ -1,14 +1,14 @@
 # Publish Guide (`v0.1.0`)
 
-Step-by-step copy-paste commands to publish `SentinelAI-QA` cleanly to GitHub after reviewing `v0.1.0`. Nothing has been pushed automatically.
+Step-by-step copy-paste commands to publish `HealTriage-QA` cleanly to GitHub after reviewing `v0.1.0`. Nothing has been pushed automatically.
 
 ---
 
 ## GitHub Repository Metadata
 
-- **Repository Name:** `sentinel-ai-qa`
+- **Repository Name:** `healtriage-qa`
 - **Description:**
-  > Deterministic-gated Playwright failure triage, locator healing, risk selection, and test generation prototype with offline replay, mock-LLM, and simulated CI benchmarks.
+  > Validated, benchmarked AI agents for test failure triage, locator healing, and risk-based test selection.
 - **Topics (paste into GitHub -> About -> Topics):**
   `playwright`, `pytest`, `llm-evaluation`, `self-healing-tests`, `test-automation`, `triage`, `mcp-server`, `observability`, `python`, `benchmarking`
 
@@ -16,11 +16,11 @@ Step-by-step copy-paste commands to publish `SentinelAI-QA` cleanly to GitHub af
 
 ## Step 1: Review Owner Config (Optional)
 
-All repository metadata points to `[tool.sentinel]` in `pyproject.toml`:
+All repository metadata points to `[tool.healtriage]` in `pyproject.toml`:
 ```toml
-[tool.sentinel]
+[tool.healtriage]
 github_owner = "gokulkrishnan99"
-repo_name = "sentinel-ai-qa"
+repo_name = "healtriage-qa"
 ```
 If you use a different GitHub username, update `github_owner` in `pyproject.toml` (and matching assertions in `tests/unit/test_scaffold.py` / `tests/unit/test_pr_client.py`) and commit before pushing.
 
@@ -30,7 +30,7 @@ If you use a different GitHub username, update `github_owner` in `pyproject.toml
 
 1. Open `https://github.com/new`
 2. Owner: your GitHub user (`gokulkrishnan99` or your chosen handle)
-3. Repository name: `sentinel-ai-qa`
+3. Repository name: `healtriage-qa`
 4. Visibility: Public (or Private)
 5. **Do NOT initialize with README, `.gitignore`, or LICENSE** (they already exist locally).
 6. Click **Create repository**.
@@ -39,21 +39,21 @@ If you use a different GitHub username, update `github_owner` in `pyproject.toml
 
 ## Step 3: Push `master` Branch and `v0.1.0` Tag
 
-Run from the repository root (`sentinel-ai-qa`):
+Run from the repository root (`healtriage-qa`):
 
 ```powershell
 # Inspect remotes first; add or update origin to match your GitHub handle
 git remote -v
-git remote add origin https://github.com/gokulkrishnan99/sentinel-ai-qa.git
+git remote add origin https://github.com/gokulkrishnan99/healtriage-qa.git
 # Or, if origin already exists:
-git remote set-url origin https://github.com/gokulkrishnan99/sentinel-ai-qa.git
+git remote set-url origin https://github.com/gokulkrishnan99/healtriage-qa.git
 
 # Push ONLY master and the annotated v0.1.0 tag — NEVER run `git push --all`
 git push -u origin master
 git push origin v0.1.0
 ```
 
-> **Important:** Push **only** `master` and `v0.1.0`—**never** run `git push --all`. Local rewrite backup branches have already been removed; keep the external backup folder (`sentinel-ai-qa-backup-before-rewrite`) local only and never push from it. *(Once verified on GitHub, you may delete that external backup directory locally.)*
+> **Important:** Push **only** `master` and `v0.1.0`—**never** run `git push --all`. Local rewrite backup branches have already been removed; keep any external backup folder local only and never push from it. *(Once verified on GitHub, you may delete that external backup directory locally.)*
 
 ---
 
@@ -71,8 +71,8 @@ git push origin v0.1.0
 ## Step 5: Troubleshooting If the First CI Run Fails
 
 - **Issue: `ruff` or `mypy 1.20.x` reports a strict typing difference between local `1.18.2` and Linux `1.20.x`:**
-  - Read the exact file/line in the Actions log, fix the type annotation cleanly in `src/sentinel/` (never add `# type: ignore`), verify locally, and push the follow-up commit.
+  - Read the exact file/line in the Actions log, fix the type annotation cleanly in `src/healtriage/` (never add `# type: ignore`), verify locally, and push the follow-up commit.
 - **Issue: `playwright install chromium` or OS shared library missing on runner:**
   - Check the `Install Playwright Chromium for offline replay benchmarks` step log; re-run the failed job in GitHub Actions if apt/CDN had a transient hiccup.
 - **Issue: `git clone` URL or badge looks wrong:**
-  - Confirm `github_owner` / `repo_name` in `[tool.sentinel]` (`pyproject.toml`) matches `gokulkrishnan99/sentinel-ai-qa`.
+  - Confirm `github_owner` / `repo_name` in `[tool.healtriage]` (`pyproject.toml`) matches `gokulkrishnan99/healtriage-qa`.

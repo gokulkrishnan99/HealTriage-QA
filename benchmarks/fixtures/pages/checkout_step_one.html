@@ -9,30 +9,30 @@
     <form id="checkout-info-form" onsubmit="return false;">
       <div class="checkout_info">
         <div class="form_group">
-          <input class="input_error form_input" placeholder="First Name" type="text" data-test="firstName" id="first-name" name="firstName" value="" data-sentinel-action="fill_first_name" />
+          <input class="input_error form_input" placeholder="First Name" type="text" data-test="firstName" id="first-name" name="firstName" value="" data-healtriage-action="fill_first_name" />
         </div>
         <div class="form_group">
-          <input class="input_error form_input" placeholder="Last Name" type="text" data-test="lastName" id="last-name" name="lastName" value="" data-sentinel-action="fill_last_name" />
+          <input class="input_error form_input" placeholder="Last Name" type="text" data-test="lastName" id="last-name" name="lastName" value="" data-healtriage-action="fill_last_name" />
         </div>
         <div class="form_group">
-          <input class="input_error form_input" placeholder="Zip/Postal Code" type="text" data-test="postalCode" id="postal-code" name="postalCode" value="" data-sentinel-action="fill_postal_code" />
+          <input class="input_error form_input" placeholder="Zip/Postal Code" type="text" data-test="postalCode" id="postal-code" name="postalCode" value="" data-healtriage-action="fill_postal_code" />
         </div>
       </div>
       <div class="checkout_buttons">
-        <button type="button" class="btn btn_secondary back btn_medium cart_cancel_link" data-test="cancel" id="cancel" name="cancel" data-sentinel-action="click_cancel">Cancel</button>
-        <input type="submit" class="submit-button btn btn_primary cart_button btn_action" data-test="continue" id="continue" name="continue" value="Continue" data-sentinel-action="click_continue" />
+        <button type="button" class="btn btn_secondary back btn_medium cart_cancel_link" data-test="cancel" id="cancel" name="cancel" data-healtriage-action="click_cancel">Cancel</button>
+        <input type="submit" class="submit-button btn btn_primary cart_button btn_action" data-test="continue" id="continue" name="continue" value="Continue" data-healtriage-action="click_continue" />
       </div>
     </form>
   </div>
-  <div id="sentinel-action-log" data-last-action="">none</div>
+  <div id="healtriage-action-log" data-last-action="">none</div>
   <script>
     document.addEventListener("click", (e) => {
-      const el = e.target.closest("[data-sentinel-action]");
-      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+      const el = e.target.closest("[data-healtriage-action]");
+      if (el) document.getElementById("healtriage-action-log").setAttribute("data-last-action", el.getAttribute("data-healtriage-action"));
     });
     document.addEventListener("input", (e) => {
-      const el = e.target.closest("[data-sentinel-action]");
-      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+      const el = e.target.closest("[data-healtriage-action]");
+      if (el) document.getElementById("healtriage-action-log").setAttribute("data-last-action", el.getAttribute("data-healtriage-action"));
     });
   </script>
 </body>

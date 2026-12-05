@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from sentinel.engine.artifacts import PageEventCollector, save_failure_artifacts
-from sentinel.engine.fingerprint import capture_element_fingerprint
-from sentinel.engine.pages import BasePage, CartPage, CheckoutPage, InventoryPage, LoginPage
-from sentinel.models import AppAuthProfile, AppProfile
+from healtriage.engine.artifacts import PageEventCollector, save_failure_artifacts
+from healtriage.engine.fingerprint import capture_element_fingerprint
+from healtriage.engine.pages import BasePage, CartPage, CheckoutPage, InventoryPage, LoginPage
+from healtriage.models import AppAuthProfile, AppProfile
 
 
 class _FakeLocator:

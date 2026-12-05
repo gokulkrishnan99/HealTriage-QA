@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from sentinel import __version__
-from sentinel.config import SentinelSettings, load_app_profile, load_repo_metadata
-from sentinel.models import (
+from healtriage import __version__
+from healtriage.config import HealTriageSettings, load_app_profile, load_repo_metadata
+from healtriage.models import (
     MANDATORY_HEAL_GATES,
     AppAuthProfile,
     AppProfile,
@@ -29,7 +29,7 @@ from sentinel.models import (
     ValidationCheckResult,
     ValidationGateResult,
 )
-from sentinel.observability.logging import configure_logging, get_logger
+from healtriage.observability.logging import configure_logging, get_logger
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -62,19 +62,19 @@ def test_version_present() -> None:
 
 
 def test_settings_defaults_and_env_overrides() -> None:
-    defaults = SentinelSettings.from_env({})
+    defaults = HealTriageSettings.from_env({})
     assert defaults.llm_provider == LLMProvider.MOCK
-    assert defaults.storage_url == "sqlite:///data/sentinel.db"
+    assert defaults.storage_url == "sqlite:///data/healtriage.db"
     assert defaults.heal_confidence_threshold == 0.85
     assert defaults.heal_mode == HealMode.SUGGEST_PATCH
     assert defaults.redact_pii is True
 
-    custom = SentinelSettings.from_env(
+    custom = HealTriageSettings.from_env(
         {
-            "SENTINEL_LLM_PROVIDER": "anthropic",
-            "SENTINEL_HEAL_CONFIDENCE_THRESHOLD": "0.90",
-            "SENTINEL_HEAL_MODE": "human_review",
-            "SENTINEL_REDACT_PII": "false",
+            "HEALTRIAGE_LLM_PROVIDER": "anthropic",
+            "HEALTRIAGE_HEAL_CONFIDENCE_THRESHOLD": "0.90",
+            "HEALTRIAGE_HEAL_MODE": "human_review",
+            "HEALTRIAGE_REDACT_PII": "false",
             "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4317",
             "KAFKA_BOOTSTRAP_SERVERS": "localhost:19092",
         }
@@ -89,7 +89,7 @@ def test_settings_defaults_and_env_overrides() -> None:
 
 def test_settings_rejects_invalid_bool() -> None:
     with pytest.raises(ValueError, match="Invalid boolean"):
-        SentinelSettings.from_env({"SENTINEL_REDACT_PII": "maybe"})
+        HealTriageSettings.from_env({"HEALTRIAGE_REDACT_PII": "maybe"})
 
 
 def test_validation_gate_passes_only_when_all_mandatory_gates_pass() -> None:
@@ -227,9 +227,9 @@ def test_app_profile_loader_and_repo_metadata(tmp_path: Path) -> None:
 
     repo_meta = load_repo_metadata(REPO_ROOT / "pyproject.toml")
     assert repo_meta.github_owner == "gokulkrishnan99"
-    assert repo_meta.repo_name == "sentinel-ai-qa"
-    assert repo_meta.remote_url == "https://github.com/gokulkrishnan99/sentinel-ai-qa.git"
-    assert repo_meta.pages_url == "https://gokulkrishnan99.github.io/sentinel-ai-qa/"
+    assert repo_meta.repo_name == "healtriage-qa"
+    assert repo_meta.remote_url == "https://github.com/gokulkrishnan99/healtriage-qa.git"
+    assert repo_meta.pages_url == "https://gokulkrishnan99.github.io/healtriage-qa/"
 
     bad_yaml = tmp_path / "bad.yaml"
     bad_yaml.write_text("- not-a-dict\n", encoding="utf-8")
@@ -244,7 +244,7 @@ def test_app_profile_loader_and_repo_metadata(tmp_path: Path) -> None:
 
     bad_toml = tmp_path / "pyproject.toml"
     bad_toml.write_text("[project]\nname='x'\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="tool.sentinel"):
+    with pytest.raises(ValueError, match="tool.healtriage"):
         load_repo_metadata(bad_toml)
 
     manual = AppProfile(

@@ -10,10 +10,10 @@ from typing import Any
 from benchmarks.baselines.healing_baselines import _build_heal_mock_adapter, run_healing_baseline
 from benchmarks.datasets.healing_full_cases import get_full_healing_cases
 from benchmarks.metrics import wilson_ci
-from sentinel.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
-from sentinel.agents.healing import RankingMode
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.llm import MockBehavior
+from healtriage.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
+from healtriage.agents.healing import RankingMode
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.llm import MockBehavior
 
 
 def run_feedback_loop_benchmark(
@@ -32,7 +32,7 @@ def run_feedback_loop_benchmark(
     )
 
     with tempfile.TemporaryDirectory(
-        prefix="sentinel_fb_bench_", ignore_cleanup_errors=True
+        prefix="healtriage_fb_bench_", ignore_cleanup_errors=True
     ) as tmp_str:
         tmp_path = Path(tmp_str)
         kdb = tmp_path / "fb_knowledge.db"

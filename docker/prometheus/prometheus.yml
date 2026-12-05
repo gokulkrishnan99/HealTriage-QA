@@ -3,8 +3,8 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: sentinel-api
+  - job_name: healtriage-api
     metrics_path: /metrics
     static_configs:
       - targets:
-          - sentinel-api:8000
+          - healtriage-api:8000

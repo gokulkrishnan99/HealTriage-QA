@@ -17,7 +17,7 @@ from playwright.sync_api import Route, sync_playwright
 
 from benchmarks.metrics import compute_healing_metrics, compute_threshold_sweep
 from benchmarks.schemas import BaselineSummary, HealingBenchmarkCase, HealingCaseOutcome
-from sentinel.engine.chaos_mutator import (
+from healtriage.engine.chaos_mutator import (
     ChaosDOMMutator,
     MutationSpec,
     inject_decoy_into_html,

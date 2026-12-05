@@ -18,8 +18,8 @@ jobs:
     name: Lint, Type-Check, Unit & Replay Benchmarks (Mock)
     runs-on: ubuntu-latest
     env:
-      SENTINEL_LLM_PROVIDER: mock
-      SENTINEL_VECTOR_BACKEND: numpy
+      HEALTRIAGE_LLM_PROVIDER: mock
+      HEALTRIAGE_VECTOR_BACKEND: numpy
     steps:
       - uses: actions/checkout@v4
 
@@ -46,7 +46,7 @@ jobs:
         run: mypy src
 
       - name: Pytest unit suite (coverage >= 80%, NumPy default backend)
-        run: pytest -p no:langsmith tests/unit --cov=src/sentinel --cov-report=term-missing
+        run: pytest -p no:langsmith tests/unit --cov=src/healtriage --cov-report=term-missing
 
       - name: Mock benchmarks on offline replay & simulated fixtures (no live site or API key)
         run: |
@@ -81,12 +81,12 @@ jobs:
 
       - name: Risk-based test selection (PRs or manual dispatch)
         run: |
-          sentinel select --diff HEAD~1..HEAD --budget 40 --test-paths tests/e2e --output selected_tests.txt
+          healtriage select --diff HEAD~1..HEAD --budget 40 --test-paths tests/e2e --output selected_tests.txt
 
       - name: Run live SauceDemo Playwright E2E suite
         env:
-          SENTINEL_LLM_PROVIDER: mock
-          SENTINEL_VECTOR_BACKEND: numpy
+          HEALTRIAGE_LLM_PROVIDER: mock
+          HEALTRIAGE_VECTOR_BACKEND: numpy
         run: |
           pytest -p no:langsmith tests/e2e --alluredir=allure-results
 

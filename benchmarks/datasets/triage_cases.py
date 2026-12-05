@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from sentinel.agents.triage import TriageInput
-from sentinel.engine.artifacts import NetworkFailureRecord
-from sentinel.models import FailureCategory
+from healtriage.agents.triage import TriageInput
+from healtriage.engine.artifacts import NetworkFailureRecord
+from healtriage.models import FailureCategory
 
 
 class TriageBenchmarkRecord(BaseModel):
@@ -54,7 +54,7 @@ def _dev_cases() -> list[TriageBenchmarkRecord]:
                 ),
                 dom_snapshot=(
                     "<div class='cart_footer'>"
-                    "<button class='sentinel-cls-41f'>Checkout</button></div>"
+                    "<button class='healtriage-cls-41f'>Checkout</button></div>"
                 ),
             ),
         ),

@@ -20,15 +20,15 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
-from sentinel.agents.triage import RulesTriageClassifier, TriageInput
-from sentinel.engine.chaos_mutator import (
+from healtriage.agents.triage import RulesTriageClassifier, TriageInput
+from healtriage.engine.chaos_mutator import (
     ChaosDOMMutator,
     MutationSpec,
     _find_first_matching,
     _parse_html,
 )
-from sentinel.models import FailureCategory, MutationType
-from sentinel.validation.sanitizer import DOMSanitizer, PIIRedactor
+from healtriage.models import FailureCategory, MutationType
+from healtriage.validation.sanitizer import DOMSanitizer, PIIRedactor
 
 
 class TestCaseSpec(BaseModel):
@@ -124,25 +124,25 @@ def _build_executable_universe() -> list[_ExecutableTest]:
 
     login_files = [
         "benchmarks/fixtures/pages/login.html",
-        "src/sentinel/engine/pages/login_page.py",
+        "src/healtriage/engine/pages/login_page.py",
         "apps/saucedemo.yaml",
     ]
     inv_files = [
         "benchmarks/fixtures/pages/inventory.html",
-        "src/sentinel/engine/pages/inventory_page.py",
+        "src/healtriage/engine/pages/inventory_page.py",
     ]
     cart_files = [
         "benchmarks/fixtures/pages/cart.html",
-        "src/sentinel/engine/pages/cart_page.py",
+        "src/healtriage/engine/pages/cart_page.py",
     ]
     chk_files = [
         "benchmarks/fixtures/pages/checkout_step_one.html",
-        "src/sentinel/engine/pages/checkout_page.py",
+        "src/healtriage/engine/pages/checkout_page.py",
         "apps/saucedemo.yaml",
     ]
     sec_files = [
-        "src/sentinel/validation/sanitizer.py",
-        "src/sentinel/agents/triage.py",
+        "src/healtriage/validation/sanitizer.py",
+        "src/healtriage/agents/triage.py",
         "apps/saucedemo.yaml",
     ]
 
@@ -206,7 +206,7 @@ def _build_executable_universe() -> list[_ExecutableTest]:
     add(
         "tests/unit/test_triage.py::test_smoke_triage_locator_rule",
         "smoke",
-        ["src/sentinel/agents/triage.py"],
+        ["src/healtriage/agents/triage.py"],
         0.6,
         lambda s: s.triage_locator_enabled,
         smoke=True,
@@ -831,7 +831,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:login_id_rename",
             "files": [
                 "benchmarks/fixtures/pages/login.html",
-                "src/sentinel/engine/pages/login_page.py",
+                "src/healtriage/engine/pages/login_page.py",
             ],
             "page": "login.html",
             "spec": MutationSpec(
@@ -859,7 +859,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:login_class",
             "files": [
                 "benchmarks/fixtures/pages/login.html",
-                "src/sentinel/engine/pages/login_page.py",
+                "src/healtriage/engine/pages/login_page.py",
             ],
             "page": "login.html",
             "spec": MutationSpec(
@@ -887,7 +887,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:inv_backpack_moved",
             "files": [
                 "benchmarks/fixtures/pages/inventory.html",
-                "src/sentinel/engine/pages/inventory_page.py",
+                "src/healtriage/engine/pages/inventory_page.py",
             ],
             "page": "inventory.html",
             "spec": MutationSpec(
@@ -902,7 +902,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:inv_sort_attr",
             "files": [
                 "benchmarks/fixtures/pages/inventory.html",
-                "src/sentinel/engine/pages/inventory_page.py",
+                "src/healtriage/engine/pages/inventory_page.py",
             ],
             "page": "inventory.html",
             "spec": MutationSpec(
@@ -931,7 +931,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:inv_cart_class",
             "files": [
                 "benchmarks/fixtures/pages/inventory.html",
-                "src/sentinel/engine/pages/inventory_page.py",
+                "src/healtriage/engine/pages/inventory_page.py",
             ],
             "page": "inventory.html",
             "spec": MutationSpec(
@@ -947,7 +947,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:cart_checkout_moved",
             "files": [
                 "benchmarks/fixtures/pages/cart.html",
-                "src/sentinel/engine/pages/cart_page.py",
+                "src/healtriage/engine/pages/cart_page.py",
             ],
             "page": "cart.html",
             "spec": MutationSpec(
@@ -962,7 +962,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:cart_remove_attr",
             "files": [
                 "benchmarks/fixtures/pages/cart.html",
-                "src/sentinel/engine/pages/cart_page.py",
+                "src/healtriage/engine/pages/cart_page.py",
             ],
             "page": "cart.html",
             "spec": MutationSpec(
@@ -992,7 +992,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:chk_first_wrapper",
             "files": [
                 "benchmarks/fixtures/pages/checkout_step_one.html",
-                "src/sentinel/engine/pages/checkout_page.py",
+                "src/healtriage/engine/pages/checkout_page.py",
             ],
             "page": "checkout_step_one.html",
             "spec": MutationSpec(
@@ -1007,7 +1007,7 @@ def _default_change_templates() -> list[dict[str, Any]]:
             "fault_kind": "chaos:chk_postal_id",
             "files": [
                 "benchmarks/fixtures/pages/checkout_step_one.html",
-                "src/sentinel/engine/pages/checkout_page.py",
+                "src/healtriage/engine/pages/checkout_page.py",
             ],
             "page": "checkout_step_one.html",
             "spec": MutationSpec(
@@ -1038,28 +1038,31 @@ def _default_change_templates() -> list[dict[str, Any]]:
         },
         {
             "fault_kind": "security:sanitizer_disabled",
-            "files": ["src/sentinel/validation/sanitizer.py"],
+            "files": ["src/healtriage/validation/sanitizer.py"],
             "sanitizer_strict": False,
         },
         {
             "fault_kind": "triage:locator_rule_disabled",
-            "files": ["src/sentinel/agents/triage.py"],
+            "files": ["src/healtriage/agents/triage.py"],
             "triage_locator_enabled": False,
         },
         # Non-breaking / clean commits (0 real failures — measures selection precision)
         {"fault_kind": "clean:docs_update", "files": ["README.md"]},
         {
             "fault_kind": "clean:login_comment_refactor",
-            "files": ["src/sentinel/engine/pages/login_page.py"],
+            "files": ["src/healtriage/engine/pages/login_page.py"],
         },
         {
             "fault_kind": "clean:inventory_type_annotations",
-            "files": ["src/sentinel/engine/pages/inventory_page.py"],
+            "files": ["src/healtriage/engine/pages/inventory_page.py"],
         },
-        {"fault_kind": "clean:cart_docstring", "files": ["src/sentinel/engine/pages/cart_page.py"]},
+        {
+            "fault_kind": "clean:cart_docstring",
+            "files": ["src/healtriage/engine/pages/cart_page.py"],
+        },
         {
             "fault_kind": "clean:checkout_cleanup",
-            "files": ["src/sentinel/engine/pages/checkout_page.py"],
+            "files": ["src/healtriage/engine/pages/checkout_page.py"],
         },
     ]
 
@@ -1169,9 +1172,9 @@ def generate_shifted_simulated_change_history(
 ) -> tuple[list[TestCaseSpec], list[ChangeSetRecord]]:
     """Distribution-shift simulated history: seed 1337, +12 new tests, renamed files & drift."""
     exec_tests = _build_executable_universe()
-    new_auth_files = ["src/sentinel/engine/pages/auth_login_page.py"]
-    new_cat_files = ["src/sentinel/engine/pages/catalog_grid.py"]
-    new_chk_files = ["src/sentinel/engine/pages/order_checkout_page.py"]
+    new_auth_files = ["src/healtriage/engine/pages/auth_login_page.py"]
+    new_cat_files = ["src/healtriage/engine/pages/catalog_grid.py"]
+    new_chk_files = ["src/healtriage/engine/pages/order_checkout_page.py"]
 
     shifted_additions: list[tuple[str, str, list[str], float, Callable[[_RepoSnapshot], bool]]] = [
         (
@@ -1286,11 +1289,15 @@ def generate_shifted_simulated_change_history(
         )
 
     rename_map = {
-        "src/sentinel/engine/pages/login_page.py": "src/sentinel/engine/pages/auth_login_page.py",
-        "src/sentinel/engine/pages/checkout_page.py": (
-            "src/sentinel/engine/pages/order_checkout_page.py"
+        "src/healtriage/engine/pages/login_page.py": (
+            "src/healtriage/engine/pages/auth_login_page.py"
         ),
-        "src/sentinel/engine/pages/inventory_page.py": "src/sentinel/engine/pages/catalog_grid.py",
+        "src/healtriage/engine/pages/checkout_page.py": (
+            "src/healtriage/engine/pages/order_checkout_page.py"
+        ),
+        "src/healtriage/engine/pages/inventory_page.py": (
+            "src/healtriage/engine/pages/catalog_grid.py"
+        ),
     }
     shifted_templates: list[dict[str, Any]] = []
     for tpl in _default_change_templates():
@@ -1304,13 +1311,13 @@ def generate_shifted_simulated_change_history(
             # Fallback to drifted page module path
             page_name = str(tpl.get("page", ""))
             if page_name == "login.html":
-                updated_files = ["src/sentinel/engine/pages/auth_login_page.py"]
+                updated_files = ["src/healtriage/engine/pages/auth_login_page.py"]
             elif page_name == "inventory.html":
-                updated_files = ["src/sentinel/engine/pages/catalog_grid.py"]
+                updated_files = ["src/healtriage/engine/pages/catalog_grid.py"]
             elif page_name == "cart.html":
-                updated_files = ["src/sentinel/engine/pages/cart_module_v2.py"]
+                updated_files = ["src/healtriage/engine/pages/cart_module_v2.py"]
             else:
-                updated_files = ["src/sentinel/engine/pages/order_checkout_page.py"]
+                updated_files = ["src/healtriage/engine/pages/order_checkout_page.py"]
         shifted_templates.append({**tpl, "files": updated_files})
 
     return _simulate_commits(

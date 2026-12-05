@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field
 
 from benchmarks.schemas import BaselineSummary
 from benchmarks.storage import BenchmarkStore
-from sentinel.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.models import (
+from healtriage.agents.feedback import FeedbackLoopManager, HumanFeedbackInput
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.models import (
     ElementFingerprint,
     EvidencePointer,
     ExplainabilityRecord,
@@ -152,7 +152,7 @@ def seed_qa_benchmark_dbs(tmp_dir: Path) -> tuple[Path, Path]:
             "dec-qa-04",
             "code_review",
             "warning",
-            "SENTINEL-R001 flagged time.sleep(2) in draft PR snippet",
+            "HEALTRIAGE-R001 flagged time.sleep(2) in draft PR snippet",
             0.99,
             "Replace fixed sleep with Playwright web-first assertion",
         ),
@@ -397,7 +397,7 @@ def get_qa_benchmark_cases() -> list[QABenchmarkCase]:
             split="held_out",
             category="single_record",
             question="Explain dec-qa-04",
-            required_substrings=["dec-qa-04", "code_review", "SENTINEL-R001"],
+            required_substrings=["dec-qa-04", "code_review", "HEALTRIAGE-R001"],
             expected_citations=["dec-qa-04"],
         ),
         QABenchmarkCase(

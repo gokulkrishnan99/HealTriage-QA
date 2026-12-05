@@ -1,1 +1,1 @@
-"""End-to-end Playwright tests for SentinelAI-QA."""
+"""End-to-end Playwright tests for HealTriage-QA."""

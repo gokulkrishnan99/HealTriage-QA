@@ -6,17 +6,17 @@ from pathlib import Path
 
 import pytest
 
-from sentinel.agents import (
+from healtriage.agents import (
     FailureTriageAgent,
     LLMTriageOutput,
     SimulatedEventEvidenceProvider,
     TriageInput,
 )
-from sentinel.engine.artifacts import NetworkFailureRecord
-from sentinel.knowledge import KnowledgeStore
-from sentinel.llm import MockBehavior, MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
-from sentinel.llm.prompts import load_prompt
-from sentinel.models import FailureCategory
+from healtriage.engine.artifacts import NetworkFailureRecord
+from healtriage.knowledge import KnowledgeStore
+from healtriage.llm import MockBehavior, MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
+from healtriage.llm.prompts import load_prompt
+from healtriage.models import FailureCategory
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"
@@ -155,8 +155,8 @@ def test_ambiguous_case_routes_to_llm_and_stores_explainability(tmp_path: Path) 
 
     # Now compute exact cache key and resolve via MockLLMAdapter
     template = load_prompt(PROMPTS_DIR, "triage_v1")
-    from sentinel.agents.triage import RulesTriageClassifier
-    from sentinel.validation import DOMSanitizer
+    from healtriage.agents.triage import RulesTriageClassifier
+    from healtriage.validation import DOMSanitizer
 
     san = DOMSanitizer()
     rule_eval = RulesTriageClassifier().evaluate(

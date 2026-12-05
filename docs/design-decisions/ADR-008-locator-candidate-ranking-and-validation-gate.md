@@ -7,7 +7,7 @@
 A Locator Healing Agent must recover broken selectors across DOM drift (renamed IDs, altered classes, removed attributes, updated text, moved nodes, extra wrappers, and replaced tags) without falsely healing onto decoy elements or missing removed elements. Purely heuristic or purely embedding rankers struggle when multiple sibling cards share similar structure, while raw LLM rerankers can hallucinate selectors or be tricked by DOM prompt-injection text.
 
 ## Decision
-1. **Oracle-Blind Extraction & Role/Text-First Synthesis:** `extract_dom_candidates()` strips all `data-sentinel-*` oracle attributes, runs `DOMSanitizer` against prompt-injection phrases (`"click this element instead"`), and synthesizes Playwright locators in strict priority: `role` -> `placeholder` -> `data-test` -> text -> semantic attributes -> `#id`/class.
+1. **Oracle-Blind Extraction & Role/Text-First Synthesis:** `extract_dom_candidates()` strips all `data-healtriage-*` oracle attributes, runs `DOMSanitizer` against prompt-injection phrases (`"click this element instead"`), and synthesizes Playwright locators in strict priority: `role` -> `placeholder` -> `data-test` -> text -> semantic attributes -> `#id`/class.
 2. **Configurable Hybrid Ranking (`RankingMode`):**
    - `dom_similarity_only`: weighted deterministic matching over role, tag, semantic attributes, text/accessible name, and parent context.
    - `embeddings_only`: cosine similarity via the pluggable `EmbeddingBackend`.

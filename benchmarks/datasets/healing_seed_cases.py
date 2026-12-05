@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from benchmarks.schemas import HealingBenchmarkCase
-from sentinel.models import MutationType
+from healtriage.models import MutationType
 
 
 def get_seed_healing_cases() -> list[HealingBenchmarkCase]:

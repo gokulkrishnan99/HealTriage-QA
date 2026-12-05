@@ -6,7 +6,7 @@ import allure
 import pytest
 from playwright.sync_api import expect
 
-from sentinel.engine.pages import CartPage, CheckoutPage, InventoryPage
+from healtriage.engine.pages import CartPage, CheckoutPage, InventoryPage
 
 
 @allure.feature("Checkout")

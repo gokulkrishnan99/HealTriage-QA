@@ -10,23 +10,23 @@ from pathlib import Path
 
 from benchmarks.metrics import compute_calibration_ece, compute_classification_metrics
 from benchmarks.schemas import BaselineSummary
-from sentinel.agents import (
+from healtriage.agents import (
     FailureTriageAgent,
     LLMTriageOutput,
     SimulatedEventEvidenceProvider,
 )
-from sentinel.agents.triage import RulesTriageClassifier
-from sentinel.knowledge import KnowledgeStore
-from sentinel.llm import (
+from healtriage.agents.triage import RulesTriageClassifier
+from healtriage.knowledge import KnowledgeStore
+from healtriage.llm import (
     LLMAdapter,
     MockBehavior,
     MockFixtureEntry,
     MockLLMAdapter,
     compute_prompt_hash,
 )
-from sentinel.llm.prompts import load_prompt
-from sentinel.models import FailureCategory
-from sentinel.validation import DOMSanitizer
+from healtriage.llm.prompts import load_prompt
+from healtriage.models import FailureCategory
+from healtriage.validation import DOMSanitizer
 
 _LABELS = [cat.value for cat in FailureCategory]
 
@@ -345,7 +345,7 @@ def run_kafka_event_triage_slice(
         get_kafka_replay_envelopes,
         get_kafka_triage_cases,
     )
-    from sentinel.agents.kafka_plugin import KafkaEventEvidenceProvider
+    from healtriage.agents.kafka_plugin import KafkaEventEvidenceProvider
 
     kafka_cases: list[TriageBenchmarkRecord] = get_kafka_triage_cases()
     envelopes = get_kafka_replay_envelopes()

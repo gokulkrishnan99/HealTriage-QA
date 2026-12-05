@@ -63,7 +63,7 @@ def get_qa_paraphrased_cases() -> list[QABenchmarkCase]:
             split="held_out",
             category="single_record",
             question="Did draft PR checks flag a time.sleep violation?",
-            required_substrings=["SENTINEL-R001", "dec-qa-04"],
+            required_substrings=["HEALTRIAGE-R001", "dec-qa-04"],
             expected_citations=["dec-qa-04"],
         ),
         QABenchmarkCase(

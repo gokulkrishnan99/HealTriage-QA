@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sentinel.knowledge import (
+from healtriage.knowledge import (
     FaissFlatIPIndex,
     HashEmbedder,
     KnowledgeStore,
@@ -15,13 +15,13 @@ from sentinel.knowledge import (
     SentenceTransformerEmbedder,
     create_embedder,
 )
-from sentinel.models import (
+from healtriage.models import (
     ElementFingerprint,
     EvidencePointer,
     ExplainabilityRecord,
     FailureCategory,
 )
-from sentinel.validation import PIIRedactor
+from healtriage.validation import PIIRedactor
 
 
 def test_hash_embedder_is_deterministic_normalized_and_ranks_overlap() -> None:
@@ -68,8 +68,8 @@ def test_embedder_factory_and_sentence_transformer_optional_error() -> None:
 def test_knowledge_store_persists_redacts_and_retrieves_similar_failures(
     tmp_path: Path,
 ) -> None:
-    db_path = tmp_path / "sentinel.db"
-    idx_path = tmp_path / "sentinel.faiss"
+    db_path = tmp_path / "healtriage.db"
+    idx_path = tmp_path / "healtriage.faiss"
 
     store = KnowledgeStore(
         db_path=db_path,

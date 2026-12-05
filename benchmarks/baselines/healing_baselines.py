@@ -19,15 +19,15 @@ from benchmarks.metrics import (
     wilson_ci,
 )
 from benchmarks.schemas import BaselineSummary, HealingBenchmarkCase, HealingCaseOutcome
-from sentinel.agents import HealRequest, LocatorHealingAgent, RankingMode
-from sentinel.agents.healing import (
+from healtriage.agents import HealRequest, LocatorHealingAgent, RankingMode
+from healtriage.agents.healing import (
     DOMCandidate,
     _fingerprint_to_text,
     extract_dom_candidates,
     score_dom_similarity,
     score_embedding_similarity,
 )
-from sentinel.engine.chaos_mutator import (
+from healtriage.engine.chaos_mutator import (
     ChaosDOMMutator,
     MutationSpec,
     inject_decoy_into_html,
@@ -35,17 +35,17 @@ from sentinel.engine.chaos_mutator import (
     remove_element_from_html,
     verify_mutation_sanity,
 )
-from sentinel.knowledge import HashEmbedder, KnowledgeStore
-from sentinel.llm import (
+from healtriage.knowledge import HashEmbedder, KnowledgeStore
+from healtriage.llm import (
     LLMAdapter,
     MockBehavior,
     MockFixtureEntry,
     MockLLMAdapter,
     compute_prompt_hash,
 )
-from sentinel.llm.prompts import load_prompt
-from sentinel.models import MANDATORY_HEAL_GATES, DecisionAction, ElementFingerprint, MutationType
-from sentinel.validation import ActionSpec, DOMSanitizer, LocatorValidationGate
+from healtriage.llm.prompts import load_prompt
+from healtriage.models import MANDATORY_HEAL_GATES, DecisionAction, ElementFingerprint, MutationType
+from healtriage.validation import ActionSpec, DOMSanitizer, LocatorValidationGate
 
 
 def _extract_lkg_fingerprint(
@@ -375,7 +375,7 @@ def run_healing_baseline(
                         action_spec=ActionSpec(
                             action=action_type,
                             value=case.action_value,
-                            post_action_selector="#sentinel-action-log",
+                            post_action_selector="#healtriage-action-log",
                             post_action_expected_attr=(
                                 "data-last-action",
                                 case.expected_action_state,
@@ -423,7 +423,7 @@ def run_healing_baseline(
                             wrong_leaked += 1
                     else:
                         gt_attr = page.locator(decision.new_locator).first.get_attribute(
-                            "data-sentinel-gt"
+                            "data-healtriage-gt"
                         )
                         if gt_attr == case.case_id and decision.validation_gate.passed:
                             healed = True
@@ -934,7 +934,7 @@ def run_live_saucedemo_healing_subset(
                     if not abstained and decision.new_locator is not None:
                         verify_page.set_content(mutated_html, wait_until="domcontentloaded")
                         gt_attr = verify_page.locator(decision.new_locator).first.get_attribute(
-                            "data-sentinel-gt"
+                            "data-healtriage-gt"
                         )
                         if gt_attr == case_id and decision.validation_gate.passed:
                             healed = True
@@ -1173,7 +1173,7 @@ def run_paired_live_and_replay_healing(
                     if not abstained and decision.new_locator is not None:
                         verify_page.set_content(mutated_html, wait_until="domcontentloaded")
                         gt_attr = verify_page.locator(decision.new_locator).first.get_attribute(
-                            "data-sentinel-gt"
+                            "data-healtriage-gt"
                         )
                         if gt_attr == pc.case_id and decision.validation_gate.passed:
                             healed = True

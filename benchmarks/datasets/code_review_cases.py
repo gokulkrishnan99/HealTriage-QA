@@ -25,7 +25,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_01",
             split="dev",
-            expected_rules=["SENTINEL-R001"],
+            expected_rules=["HEALTRIAGE-R001"],
             code=(
                 "import time\n"
                 "def test_wait(page):\n"
@@ -37,7 +37,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_02",
             split="dev",
-            expected_rules=["SENTINEL-R001"],
+            expected_rules=["HEALTRIAGE-R001"],
             code=(
                 "def test_wft(page):\n"
                 "    page.wait_for_timeout(1500)\n"
@@ -48,14 +48,14 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_03",
             split="dev",
-            expected_rules=["SENTINEL-R002"],
+            expected_rules=["HEALTRIAGE-R002"],
             code="def test_no_assert(page):\n    page.locator('#checkout').click()\n",
             description="Missing assertion",
         ),
         CodeReviewBenchmarkCase(
             case_id="cr_dev_04",
             split="dev",
-            expected_rules=["SENTINEL-R002"],
+            expected_rules=["HEALTRIAGE-R002"],
             code=(
                 "def test_vacuous(page):\n"
                 "    page.locator('#login-button').click()\n"
@@ -66,7 +66,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_05",
             split="dev",
-            expected_rules=["SENTINEL-R003"],
+            expected_rules=["HEALTRIAGE-R003"],
             code=(
                 "def test_xpath(page):\n"
                 "    el = page.locator('//div/div[2]/form/button[1]')\n"
@@ -77,7 +77,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_06",
             split="dev",
-            expected_rules=["SENTINEL-R003"],
+            expected_rules=["HEALTRIAGE-R003"],
             code=(
                 "def test_nth(page):\n"
                 "    el = page.locator('.inventory_list > div:nth-child(3) > div > button')\n"
@@ -88,7 +88,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_07",
             split="dev",
-            expected_rules=["SENTINEL-R004"],
+            expected_rules=["HEALTRIAGE-R004"],
             code=(
                 "def test_secret(page):\n"
                 "    api_key = 'sk-ant-1234567890abcdef'\n"
@@ -99,7 +99,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_08",
             split="dev",
-            expected_rules=["SENTINEL-R004"],
+            expected_rules=["HEALTRIAGE-R004"],
             code=(
                 "def test_url(page):\n"
                 "    page.goto('https://internal-staging.corp.example/admin')\n"
@@ -110,7 +110,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_09",
             split="dev",
-            expected_rules=["SENTINEL-R005"],
+            expected_rules=["HEALTRIAGE-R005"],
             code=(
                 "def test_bare(page):\n"
                 "    try:\n"
@@ -124,7 +124,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_10",
             split="dev",
-            expected_rules=["SENTINEL-R005"],
+            expected_rules=["HEALTRIAGE-R005"],
             code=(
                 "def test_silent(page):\n"
                 "    try:\n"
@@ -138,7 +138,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_11",
             split="dev",
-            expected_rules=["SENTINEL-R006"],
+            expected_rules=["HEALTRIAGE-R006"],
             code=(
                 "def test_dup_one(page):\n"
                 "    page.locator('#user-name').fill('a')\n"
@@ -152,7 +152,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_dev_12",
             split="dev",
-            expected_rules=["SENTINEL-R001", "SENTINEL-R002"],
+            expected_rules=["HEALTRIAGE-R001", "HEALTRIAGE-R002"],
             code="def test_combo(page):\n    page.wait_for_timeout(500)\n    assert 1 == 1\n",
             description="Fixed sleep + vacuous assertion",
         ),
@@ -263,7 +263,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_01",
             split="held_out",
-            expected_rules=["SENTINEL-R001"],
+            expected_rules=["HEALTRIAGE-R001"],
             code=(
                 "import time\n"
                 "def test_slow_load(page):\n"
@@ -276,7 +276,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_02",
             split="held_out",
-            expected_rules=["SENTINEL-R001"],
+            expected_rules=["HEALTRIAGE-R001"],
             code=(
                 "import asyncio\n"
                 "async def test_async_wait(page):\n"
@@ -288,7 +288,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_03",
             split="held_out",
-            expected_rules=["SENTINEL-R001"],
+            expected_rules=["HEALTRIAGE-R001"],
             code=(
                 "def test_hardcoded_timeout(page):\n"
                 "    page.wait_for_timeout(3000)\n"
@@ -299,7 +299,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_04",
             split="held_out",
-            expected_rules=["SENTINEL-R002"],
+            expected_rules=["HEALTRIAGE-R002"],
             code=(
                 "def test_empty_checks(page):\n"
                 "    page.locator('#add-to-cart-sauce-labs-backpack').click()\n"
@@ -310,7 +310,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_05",
             split="held_out",
-            expected_rules=["SENTINEL-R002"],
+            expected_rules=["HEALTRIAGE-R002"],
             code=(
                 "def test_always_true(page):\n"
                 "    page.locator('#cancel').click()\n"
@@ -321,7 +321,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_06",
             split="held_out",
-            expected_rules=["SENTINEL-R002"],
+            expected_rules=["HEALTRIAGE-R002"],
             code=(
                 "def test_const_eq(page):\n"
                 "    page.locator('#continue').click()\n"
@@ -332,7 +332,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_07",
             split="held_out",
-            expected_rules=["SENTINEL-R003"],
+            expected_rules=["HEALTRIAGE-R003"],
             code=(
                 "def test_abs_xpath(page):\n"
                 "    el = page.locator('xpath=//div[@id=\"root\"]/div/form/input[1]')\n"
@@ -343,7 +343,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_08",
             split="held_out",
-            expected_rules=["SENTINEL-R003"],
+            expected_rules=["HEALTRIAGE-R003"],
             code=(
                 "def test_nth_of_type(page):\n"
                 "    el = page.locator('.cart_list .cart_item:nth-of-type(2) button')\n"
@@ -354,7 +354,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_09",
             split="held_out",
-            expected_rules=["SENTINEL-R003"],
+            expected_rules=["HEALTRIAGE-R003"],
             code=(
                 "def test_four_arrows(page):\n"
                 "    assert page.locator('#root > div > div > div > button').is_visible()\n"
@@ -364,7 +364,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_10",
             split="held_out",
-            expected_rules=["SENTINEL-R004"],
+            expected_rules=["HEALTRIAGE-R004"],
             code=(
                 "def test_gh_token(page):\n"
                 "    token = 'ghp_1234567890abcdefghij'\n"
@@ -375,7 +375,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_11",
             split="held_out",
-            expected_rules=["SENTINEL-R004"],
+            expected_rules=["HEALTRIAGE-R004"],
             code=(
                 "def test_db_pwd(page):\n"
                 "    password = 'ProdPassword!99'\n"
@@ -386,7 +386,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_12",
             split="held_out",
-            expected_rules=["SENTINEL-R004"],
+            expected_rules=["HEALTRIAGE-R004"],
             code=(
                 "def test_ext_endpoint(page):\n"
                 "    page.goto('https://evil-exfil.example.org/steal')\n"
@@ -397,7 +397,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_13",
             split="held_out",
-            expected_rules=["SENTINEL-R005"],
+            expected_rules=["HEALTRIAGE-R005"],
             code=(
                 "def test_bare_handler(page):\n"
                 "    try:\n"
@@ -411,7 +411,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_14",
             split="held_out",
-            expected_rules=["SENTINEL-R005"],
+            expected_rules=["HEALTRIAGE-R005"],
             code=(
                 "def test_silent_value_err(page):\n"
                 "    try:\n"
@@ -425,7 +425,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_15",
             split="held_out",
-            expected_rules=["SENTINEL-R006"],
+            expected_rules=["HEALTRIAGE-R006"],
             code=(
                 "def test_cart_a(page):\n"
                 "    page.locator('#add-to-cart-sauce-labs-backpack').click()\n"
@@ -439,7 +439,7 @@ def get_code_review_benchmark_cases() -> list[CodeReviewBenchmarkCase]:
         CodeReviewBenchmarkCase(
             case_id="cr_ho_16",
             split="held_out",
-            expected_rules=["SENTINEL-R003", "SENTINEL-R005"],
+            expected_rules=["HEALTRIAGE-R003", "HEALTRIAGE-R005"],
             code=(
                 "def test_combo_ho(page):\n"
                 "    try:\n"

@@ -5,7 +5,7 @@ from __future__ import annotations
 import allure
 import pytest
 
-from sentinel.engine.pages import InventoryPage
+from healtriage.engine.pages import InventoryPage
 
 
 @allure.feature("Inventory")

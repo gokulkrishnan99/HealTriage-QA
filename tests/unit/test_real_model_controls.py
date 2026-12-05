@@ -13,13 +13,13 @@ from benchmarks.baselines.real_model_baselines import run_real_model_benchmarks
 from benchmarks.datasets.qa_cases import get_qa_benchmark_cases
 from benchmarks.datasets.qa_paraphrased_cases import get_qa_paraphrased_cases
 
-from sentinel.config import SentinelSettings
-from sentinel.llm.anthropic_adapter import (
+from healtriage.config import HealTriageSettings
+from healtriage.llm.anthropic_adapter import (
     AnthropicLLMAdapter,
     CostCapExceededError,
     estimate_anthropic_cost_usd,
 )
-from sentinel.llm.base import LLMRequest
+from healtriage.llm.base import LLMRequest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -63,10 +63,10 @@ class _FakeAnthropicClient:
 
 
 def test_max_cost_usd_config_and_loud_model_verification() -> None:
-    default_s = SentinelSettings.from_env({})
+    default_s = HealTriageSettings.from_env({})
     assert default_s.max_cost_usd == 5.0
 
-    custom_s = SentinelSettings.from_env({"SENTINEL_MAX_COST_USD": "1.25"})
+    custom_s = HealTriageSettings.from_env({"HEALTRIAGE_MAX_COST_USD": "1.25"})
     assert custom_s.max_cost_usd == 1.25
 
     adapter = AnthropicLLMAdapter(

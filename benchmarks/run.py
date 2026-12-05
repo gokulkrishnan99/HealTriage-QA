@@ -1,4 +1,4 @@
-"""CLI entrypoint for SentinelAI-QA evaluation harness (``make benchmark``)."""
+"""CLI entrypoint for HealTriage-QA evaluation harness (``make benchmark``)."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ from benchmarks.report import (
 )
 from benchmarks.schemas import BaselineSummary
 from benchmarks.storage import BenchmarkStore
-from sentinel.agents import RankingMode
+from healtriage.agents import RankingMode
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _LOCAL_BROWSERS = REPO_ROOT / ".local-tools" / "playwright-browsers"
@@ -106,7 +106,7 @@ def _print_heal_summary(summary: BaselineSummary) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run requested benchmark baseline(s), persist results, and optionally update README."""
-    parser = argparse.ArgumentParser(description="SentinelAI-QA reproducible benchmark runner")
+    parser = argparse.ArgumentParser(description="HealTriage-QA reproducible benchmark runner")
     parser.add_argument(
         "--provider",
         default="mock",

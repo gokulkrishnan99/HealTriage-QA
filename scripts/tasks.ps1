@@ -54,7 +54,7 @@ Push-Location $RepoRoot
 try {
     switch ($Task) {
         "help" {
-            Write-Host "SentinelAI-QA Windows Task Runner" -ForegroundColor Cyan
+            Write-Host "HealTriage-QA Windows Task Runner" -ForegroundColor Cyan
             Write-Host "Usage: .\scripts\tasks.ps1 <task> [-WithEmbeddings] [-Headed] [-Provider mock]"
             Write-Host "Tasks: setup, install, lint, typecheck, test, test-unit, test-e2e, benchmark, explainability-report, clean"
         }
@@ -90,7 +90,7 @@ try {
             Invoke-VenvPython @("-m", "mypy", "src")
         }
         "test-unit" {
-            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/unit", "--cov=src/sentinel", "--cov-report=term-missing")
+            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/unit", "--cov=src/healtriage", "--cov-report=term-missing")
         }
         "test-e2e" {
             $e2eArgs = @("-m", "pytest", "-p", "no:langsmith", "tests/e2e", "--alluredir=allure-results")
@@ -100,15 +100,15 @@ try {
             Invoke-VenvPython $e2eArgs
         }
         "test" {
-            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/unit", "--cov=src/sentinel", "--cov-report=term-missing")
+            Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/unit", "--cov=src/healtriage", "--cov-report=term-missing")
             Invoke-VenvPython @("-m", "pytest", "-p", "no:langsmith", "tests/e2e", "--alluredir=allure-results")
         }
         "benchmark" {
-            $env:SENTINEL_LLM_PROVIDER = $Provider
+            $env:HEALTRIAGE_LLM_PROVIDER = $Provider
             Invoke-VenvPython @("-m", "benchmarks.run", "--provider", $Provider)
         }
         "explainability-report" {
-            Invoke-VenvPython @("-m", "sentinel.reporting.explainability_html")
+            Invoke-VenvPython @("-m", "healtriage.reporting.explainability_html")
         }
         "clean" {
             $targets = @(

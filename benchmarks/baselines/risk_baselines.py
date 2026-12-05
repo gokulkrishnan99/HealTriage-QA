@@ -15,7 +15,7 @@ from benchmarks.datasets.risk_replay_history import (
 )
 from benchmarks.metrics import wilson_ci
 from benchmarks.schemas import BaselineSummary
-from sentinel.agents.risk_selection import (
+from healtriage.agents.risk_selection import (
     RiskSelectionAgent,
     RiskSelectionRequest,
     RiskTestMetadata,

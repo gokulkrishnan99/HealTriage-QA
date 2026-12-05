@@ -1,0 +1,233 @@
+{
+  "uid": "healtriage-overview",
+  "title": "HealTriage-QA Measured Trust Overview",
+  "tags": ["healtriage-qa", "quality-engineering"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Heal Success Rate (rules_llm_mock — Real SQLite Benchmark)",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_heal_success_rate{baseline=\"rules_llm_mock\"} * 100"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "False-Heal Rate (Target 0%)",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_false_heal_rate{baseline=\"rules_llm_mock\"} * 100"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2 } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Abstention Rate (rules_llm_mock)",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_abstention_rate{baseline=\"rules_llm_mock\"} * 100"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Pending Human Reviews (Test Debt)",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_test_debt_pending_reviews"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Pass / Accuracy Rate by Suite (Real SQLite Benchmark)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_test_pass_rate * 100",
+          "legendFormat": "{{suite}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "min": 0 } }
+    },
+    {
+      "id": 6,
+      "type": "bargauge",
+      "title": "Failures by Category (KnowledgeStore SQLite)",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_failures_by_category_total",
+          "legendFormat": "{{category}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Healing Outcomes & Decision Duration (ms)",
+      "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_heals_total",
+          "legendFormat": "outcome={{outcome}}"
+        },
+        {
+          "refId": "B",
+          "expr": "healtriage_decision_duration_ms",
+          "legendFormat": "latency={{agent_name}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "LLM Tokens, Cost (USD) & Flaky / Split Coverage",
+      "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_llm_tokens_total",
+          "legendFormat": "{{model}} ({{direction}})"
+        },
+        {
+          "refId": "B",
+          "expr": "healtriage_llm_cost_usd_total",
+          "legendFormat": "cost={{model}}"
+        },
+        {
+          "refId": "C",
+          "expr": "healtriage_flaky_tests_total",
+          "legendFormat": "flaky={{source}}"
+        },
+        {
+          "refId": "D",
+          "expr": "healtriage_tests_total",
+          "legendFormat": "cases={{split}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Risk-Based Test Selection (Time Saved %, Recall, Escape Rate, APFD — Real Replay)",
+      "gridPos": { "x": 0, "y": 18, "w": 24, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_risk_score_trend",
+          "legendFormat": "{{scope}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Test Generation Pipeline (Stories, Accepted/Rejected Tests & Mutant Kill Rate)",
+      "gridPos": { "x": 0, "y": 24, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_generation_stories_total",
+          "legendFormat": "story={{outcome}}"
+        },
+        {
+          "refId": "B",
+          "expr": "healtriage_generation_tests_total",
+          "legendFormat": "test={{outcome}} ({{reason}})"
+        },
+        {
+          "refId": "C",
+          "expr": "healtriage_generation_mutation_kill_rate * 100",
+          "legendFormat": "kill={{baseline}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "bargauge",
+      "title": "Code Review Findings by Rule (HEALTRIAGE-R001..R006)",
+      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_code_review_findings_total",
+          "legendFormat": "{{rule_id}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "MCP Calls & Weekly Report Generations",
+      "gridPos": { "x": 0, "y": 30, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_mcp_calls_total",
+          "legendFormat": "{{tool}} ({{status}})"
+        },
+        {
+          "refId": "B",
+          "expr": "healtriage_reports_generated_total",
+          "legendFormat": "report={{format}} ({{status}})"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Human Feedback Decisions & Memory Outcomes",
+      "gridPos": { "x": 12, "y": 30, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "healtriage_feedback_decisions_total",
+          "legendFormat": "{{action}} ({{target_type}})"
+        },
+        {
+          "refId": "B",
+          "expr": "healtriage_memory_hits_total",
+          "legendFormat": "memory={{outcome}}"
+        }
+      ]
+    }
+  ]
+}

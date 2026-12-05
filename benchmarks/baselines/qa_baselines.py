@@ -14,8 +14,8 @@ from benchmarks.datasets.qa_cases import (
 )
 from benchmarks.datasets.qa_paraphrased_cases import get_qa_paraphrased_cases
 from benchmarks.metrics import wilson_ci
-from sentinel.llm.mock_adapter import MockLLMAdapter
-from sentinel.mcp.ask import AskTheRunClient
+from healtriage.llm.mock_adapter import MockLLMAdapter
+from healtriage.mcp.ask import AskTheRunClient
 
 _ROUTER_VERBATIM_KEYWORDS: tuple[str, ...] = (
     "code coverage",
@@ -93,7 +93,7 @@ def _evaluate_qa_cases(
     use_subprocess_on_sample: bool = True,
 ) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory(
-        prefix="sentinel_qa_bench_", ignore_cleanup_errors=True
+        prefix="healtriage_qa_bench_", ignore_cleanup_errors=True
     ) as tmp_str:
         kdb, bdb = seed_qa_benchmark_dbs(Path(tmp_str))
         mock_llm = MockLLMAdapter()

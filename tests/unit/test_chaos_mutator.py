@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
-from sentinel.engine.chaos_mutator import (
+from healtriage.engine.chaos_mutator import (
     ChaosDOMMutator,
     MutationSpec,
     verify_mutation_sanity,
 )
-from sentinel.engine.replay import PageReplayManager
-from sentinel.models import MutationType
+from healtriage.engine.replay import PageReplayManager
+from healtriage.models import MutationType
 
 SAMPLE_HTML = """<!DOCTYPE html>
 <html>
@@ -92,22 +92,22 @@ def test_all_seven_mutations_transform_dom_and_emit_ground_truth() -> None:
         assert gt.mutation_id == spec.mutation_id
         assert gt.type == spec.mutation_type
         assert gt.original_locator == spec.original_locator
-        assert gt.expected_correct_element == f'[data-sentinel-gt="{spec.mutation_id}"]'
-        assert f'data-sentinel-gt="{spec.mutation_id}"' in mutated_html
+        assert gt.expected_correct_element == f'[data-healtriage-gt="{spec.mutation_id}"]'
+        assert f'data-healtriage-gt="{spec.mutation_id}"' in mutated_html
 
         if spec.mutation_type == MutationType.ID_RENAME:
             assert 'id="login-button"' not in mutated_html
         elif spec.mutation_type == MutationType.CLASS_CHANGE:
-            assert "sentinel-cls-" in mutated_html
+            assert "healtriage-cls-" in mutated_html
         elif spec.mutation_type == MutationType.ATTRIBUTE_REMOVAL:
             assert 'data-test="username"' not in mutated_html
         elif spec.mutation_type == MutationType.TEXT_CHANGE:
             assert ">Abort<" in mutated_html
         elif spec.mutation_type == MutationType.ELEMENT_MOVED:
-            assert "sentinel-relocated-" in mutated_html
+            assert "healtriage-relocated-" in mutated_html
         elif spec.mutation_type == MutationType.WRAPPER_ADDED:
-            assert "sentinel-wrap-" in mutated_html
-            assert "sentinel-inner-" in mutated_html
+            assert "healtriage-wrap-" in mutated_html
+            assert "healtriage-inner-" in mutated_html
         elif spec.mutation_type == MutationType.TAG_REPLACED:
             assert "<button" in mutated_html
             assert ">Login</button>" in mutated_html
@@ -250,7 +250,7 @@ def test_chaos_mutator_install_route_with_html_sources_and_spa_fallback(tmp_path
     mutator = ChaosDOMMutator(specs)
     out_html, truths = mutator.mutate_html_all(SAMPLE_HTML)
     assert len(truths) == 1
-    assert 'data-sentinel-gt="r_id"' in out_html
+    assert 'data-healtriage-gt="r_id"' in out_html
 
     fake_page = _FakeRoutePage()
     mutator.install(fake_page, html_sources={"https://local/page.html": html_file})  # type: ignore[arg-type]
@@ -276,5 +276,5 @@ def test_chaos_mutator_install_route_with_html_sources_and_spa_fallback(tmp_path
         )
     )
     assert fulfilled["status"] == 200
-    assert 'data-sentinel-gt="r_id"' in fulfilled["body"]
-    assert "data-sentinel-chaos='true'" in fulfilled["body"]
+    assert 'data-healtriage-gt="r_id"' in fulfilled["body"]
+    assert "data-healtriage-chaos='true'" in fulfilled["body"]

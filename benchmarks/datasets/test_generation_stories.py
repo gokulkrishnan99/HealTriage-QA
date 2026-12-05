@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from sentinel.agents.test_generation import GeneratedTestCase, UserStoryInput
+from healtriage.agents.test_generation import GeneratedTestCase, UserStoryInput
 
 
 class StoryBenchmarkCase(BaseModel):

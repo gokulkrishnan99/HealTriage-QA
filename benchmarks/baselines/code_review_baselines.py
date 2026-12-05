@@ -14,15 +14,15 @@ from benchmarks.datasets.code_review_cases import (
 )
 from benchmarks.metrics import wilson_ci
 from benchmarks.schemas import BaselineSummary
-from sentinel.agents.code_review import CodeReviewAgent
+from healtriage.agents.code_review import CodeReviewAgent
 
 REVIEW_RULE_IDS: tuple[str, ...] = (
-    "SENTINEL-R001",
-    "SENTINEL-R002",
-    "SENTINEL-R003",
-    "SENTINEL-R004",
-    "SENTINEL-R005",
-    "SENTINEL-R006",
+    "HEALTRIAGE-R001",
+    "HEALTRIAGE-R002",
+    "HEALTRIAGE-R003",
+    "HEALTRIAGE-R004",
+    "HEALTRIAGE-R005",
+    "HEALTRIAGE-R006",
 )
 
 

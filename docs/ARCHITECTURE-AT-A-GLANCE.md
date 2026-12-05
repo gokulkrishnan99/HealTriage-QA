@@ -14,7 +14,7 @@
 |  - LocatorHealingAgent: LKG Fingerprint + Embeddings -> Top-3 LLM       |
 |  - RiskSelectionAgent: Diff-to-test scoring + flaky penalty -> @argfile |
 |  - TestGenerationAgent: Story firewall -> AST + subprocess + MutantGate |
-|  - CodeReviewAgent: 6 AST/regex checks (SENTINEL-R001..R006)            |
+|  - CodeReviewAgent: 6 AST/regex checks (HEALTRIAGE-R001..R006)            |
 +-----------------------------------+-------------------------------------+
                                     v
 +-------------------------------------------------------------------------+
@@ -31,14 +31,14 @@
 |  - SQLite KnowledgeStore + NumPy/FAISS vector recall (`data/*.db`)      |
 |  - Unified git diffs (`suggest_patch`) & `DryRunGitHubPRClient`         |
 |  - FastAPI `/metrics` + OTel `data/traces.jsonl` + Explainability HTML  |
-|  - `sentinel` CLI (`select`, `ask`, `report`) + stdio `sentinel-mcp`    |
+|  - `healtriage` CLI (`select`, `ask`, `report`) + stdio `healtriage-mcp`    |
 +-------------------------------------------------------------------------+
 ```
 
 | Layer | Primary Modules | Core Guarantee |
 | :--- | :--- | :--- |
-| **Sanitization** | `src/sentinel/validation/sanitizer.py`, `code_safety.py` | PII redacted; untrusted DOM isolated; AST & env stripped in subprocesses |
-| **Triage** | `src/sentinel/agents/triage.py`, `kafka_plugin.py` | Known patterns classified deterministically before routing ambiguous cases |
-| **Healing** | `src/sentinel/agents/healing.py`, `validation/gate.py` | Candidate cannot patch unless all 6 Playwright checks pass (`0` leaks) |
-| **Selection & Gen** | `src/sentinel/agents/risk_selection.py`, `test_generation.py`, `code_review.py` | Emits `@argfile` test slices, mutation-verified tests, and static findings |
-| **Access & Audit** | `src/sentinel/mcp/server.py`, `ask.py`, `reporting/` | Read-only SQLite/MCP inspection, cited answers, abstention on out-of-scope |
+| **Sanitization** | `src/healtriage/validation/sanitizer.py`, `code_safety.py` | PII redacted; untrusted DOM isolated; AST & env stripped in subprocesses |
+| **Triage** | `src/healtriage/agents/triage.py`, `kafka_plugin.py` | Known patterns classified deterministically before routing ambiguous cases |
+| **Healing** | `src/healtriage/agents/healing.py`, `validation/gate.py` | Candidate cannot patch unless all 6 Playwright checks pass (`0` leaks) |
+| **Selection & Gen** | `src/healtriage/agents/risk_selection.py`, `test_generation.py`, `code_review.py` | Emits `@argfile` test slices, mutation-verified tests, and static findings |
+| **Access & Audit** | `src/healtriage/mcp/server.py`, `ask.py`, `reporting/` | Read-only SQLite/MCP inspection, cited answers, abstention on out-of-scope |

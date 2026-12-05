@@ -8,7 +8,7 @@ import pytest
 from benchmarks.datasets.healing_seed_cases import get_seed_healing_cases
 from playwright.sync_api import Page
 
-from sentinel.engine.chaos_mutator import (
+from healtriage.engine.chaos_mutator import (
     ChaosDOMMutator,
     MutationSpec,
     verify_mutation_sanity,

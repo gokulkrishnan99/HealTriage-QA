@@ -1,1 +1,1 @@
-"""Unit tests for SentinelAI-QA."""
+"""Unit tests for HealTriage-QA."""

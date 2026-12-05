@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from sentinel.agents.triage import LLMTriageOutput
-from sentinel.llm import MockBehavior, MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
-from sentinel.llm.prompts import load_prompt
-from sentinel.models import FailureCategory
-from sentinel.validation import DOMSanitizer
+from healtriage.agents.triage import LLMTriageOutput
+from healtriage.llm import MockBehavior, MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
+from healtriage.llm.prompts import load_prompt
+from healtriage.models import FailureCategory
+from healtriage.validation import DOMSanitizer
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"
@@ -80,7 +80,7 @@ def test_triage_v1_prompt_golden_set_with_mock_llm() -> None:
                 },
             )
         )
-        from sentinel.llm import LLMRequest
+        from healtriage.llm import LLMRequest
 
         parsed, _ = mock.complete_structured(
             LLMRequest(

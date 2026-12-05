@@ -5,16 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, cast
 
-from sentinel.agents.feedback import (
+from healtriage.agents.feedback import (
     THRESHOLD_MAX,
     THRESHOLD_MIN,
     FeedbackLoopManager,
     HumanFeedbackInput,
 )
-from sentinel.agents.healing import HealRequest, LocatorHealingAgent
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.models import DecisionAction, ElementFingerprint
-from sentinel.validation.gate import ActionSpec
+from healtriage.agents.healing import HealRequest, LocatorHealingAgent
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.models import DecisionAction, ElementFingerprint
+from healtriage.validation.gate import ActionSpec
 
 
 class _FakeTarget:
@@ -56,7 +56,7 @@ class _FakePage:
         self._valid = valid
 
     def locator(self, selector: str) -> _FakeTarget:
-        if selector == "#sentinel-action-log":
+        if selector == "#healtriage-action-log":
             return _FakeTarget(count_val=1, ok=True, last_action="click")
         cnt = self._counts.get(selector, 0)
         return _FakeTarget(count_val=cnt, ok=(cnt == 1 and selector in self._valid))

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from sentinel.models import MANDATORY_HEAL_GATES
-from sentinel.validation import ActionSpec, LocatorValidationGate
+from healtriage.models import MANDATORY_HEAL_GATES
+from healtriage.validation import ActionSpec, LocatorValidationGate
 
 
 class _FakeTarget:
@@ -82,7 +82,7 @@ def test_validation_gate_passes_all_six_checks() -> None:
     page = _FakePage(
         {
             "role=button[name='Login']": _FakeTarget(count=1, visible=True, enabled=True),
-            "#sentinel-action-log": _FakeTarget(
+            "#healtriage-action-log": _FakeTarget(
                 count=1,
                 text="ok",
                 attrs={"data-last-action": "login_submit"},
@@ -95,7 +95,7 @@ def test_validation_gate_passes_all_six_checks() -> None:
         "role=button[name='Login']",
         ActionSpec(
             action="click",
-            post_action_selector="#sentinel-action-log",
+            post_action_selector="#healtriage-action-log",
             post_action_expected_attr=("data-last-action", "login_submit"),
             post_action_expected_text="ok",
         ),
@@ -129,7 +129,7 @@ def test_validation_gate_rejects_decoy_on_wrong_post_action_state() -> None:
     page = _FakePage(
         {
             "#decoy-btn": _FakeTarget(count=1, visible=True, enabled=True),
-            "#sentinel-action-log": _FakeTarget(
+            "#healtriage-action-log": _FakeTarget(
                 count=1, attrs={"data-last-action": "decoy_cancel"}
             ),
         }
@@ -140,7 +140,7 @@ def test_validation_gate_rejects_decoy_on_wrong_post_action_state() -> None:
         "#decoy-btn",
         ActionSpec(
             action="click",
-            post_action_selector="#sentinel-action-log",
+            post_action_selector="#healtriage-action-log",
             post_action_expected_attr=("data-last-action", "checkout_submit"),
         ),
     )
@@ -207,13 +207,13 @@ def test_each_of_six_gates_can_independently_reject_crafted_candidate() -> None:
         _FakePage(
             {
                 "#wrong": _FakeTarget(),
-                "#sentinel-action-log": _FakeTarget(attrs={"data-last-action": "wrong"}),
+                "#healtriage-action-log": _FakeTarget(attrs={"data-last-action": "wrong"}),
             }
         ),  # type: ignore[arg-type]
         "#wrong",
         ActionSpec(
             action="click",
-            post_action_selector="#sentinel-action-log",
+            post_action_selector="#healtriage-action-log",
             post_action_expected_attr=("data-last-action", "expected_action"),
         ),
     )
@@ -221,34 +221,34 @@ def test_each_of_six_gates_can_independently_reject_crafted_candidate() -> None:
     assert r_post.checks[5].name == "post_action_state_matches" and r_post.checks[5].passed is False
 
 
-def test_post_action_assertions_never_reference_ground_truth_or_sentinel_gt() -> None:
-    """Prove baseline post-action assertions never leak oracle data-sentinel-gt attributes."""
+def test_post_action_assertions_never_reference_ground_truth_or_healtriage_gt() -> None:
+    """Prove baseline post-action assertions never leak oracle data-healtriage-gt attributes."""
     import inspect
 
     from benchmarks.datasets.healing_full_cases import get_full_healing_cases
     from benchmarks.datasets.healing_hard_decoy_cases import get_hard_decoy_healing_cases
     from benchmarks.datasets.healing_paired_cases import get_paired_healing_cases
 
-    from sentinel.agents.healing import extract_dom_candidates
-    from sentinel.validation.sanitizer import DOMSanitizer
+    from healtriage.agents.healing import extract_dom_candidates
+    from healtriage.validation.sanitizer import DOMSanitizer
 
     gate_src = inspect.getsource(LocatorValidationGate)
-    assert "data-sentinel-gt" not in gate_src
+    assert "data-healtriage-gt" not in gate_src
     assert "mutation_id" not in gate_src
 
     for case in [*get_full_healing_cases(), *get_hard_decoy_healing_cases()]:
-        assert "data-sentinel-gt" not in case.expected_action_state
+        assert "data-healtriage-gt" not in case.expected_action_state
         assert case.case_id not in case.expected_action_state
 
     for pcase in get_paired_healing_cases():
-        assert "data-sentinel-gt" not in pcase.live_post_action_selector
-        assert "data-sentinel-gt" not in (pcase.live_post_action_expected_text or "")
+        assert "data-healtriage-gt" not in pcase.live_post_action_selector
+        assert "data-healtriage-gt" not in (pcase.live_post_action_expected_text or "")
         assert pcase.case_id not in pcase.live_post_action_selector
 
     cands = extract_dom_candidates(
-        '<button id="x" data-sentinel-gt="secret-id">Checkout</button>',
+        '<button id="x" data-healtriage-gt="secret-id">Checkout</button>',
         DOMSanitizer(),
     )
     assert len(cands) == 1
-    assert "data-sentinel-gt" not in cands[0].attributes
-    assert "data-sentinel-gt" not in cands[0].synthesized_locator
+    assert "data-healtriage-gt" not in cands[0].attributes
+    assert "data-healtriage-gt" not in cands[0].synthesized_locator

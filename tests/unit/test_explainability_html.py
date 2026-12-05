@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.models import (
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.models import (
     EvidencePointer,
     ExplainabilityRecord,
     ValidationCheckResult,
     ValidationGateResult,
 )
-from sentinel.reporting.explainability_html import (
+from healtriage.reporting.explainability_html import (
     main as explainability_main,
 )
-from sentinel.reporting.explainability_html import (
+from healtriage.reporting.explainability_html import (
     render_explainability_html,
     write_explainability_report,
 )

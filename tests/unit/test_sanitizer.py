@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sentinel.validation import DOMSanitizer, PIIRedactor
+from healtriage.validation import DOMSanitizer, PIIRedactor
 
 
 def test_pii_redactor_scrubs_secrets_emails_and_headers() -> None:

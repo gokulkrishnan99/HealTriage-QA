@@ -7,15 +7,15 @@
 <body>
   <div id="header_container" class="header_container">
     <div class="primary_header">
-      <button type="button" id="react-burger-menu-btn" data-test="menu-button" data-sentinel-action="click_menu">Open Menu</button>
+      <button type="button" id="react-burger-menu-btn" data-test="menu-button" data-healtriage-action="click_menu">Open Menu</button>
       <div class="app_logo">Swag Labs</div>
-      <a class="shopping_cart_link" data-test="shopping-cart-link" href="#cart" data-sentinel-action="click_cart_link">Cart
+      <a class="shopping_cart_link" data-test="shopping-cart-link" href="#cart" data-healtriage-action="click_cart_link">Cart
         <span class="shopping_cart_badge">1</span>
       </a>
     </div>
     <div class="header_secondary_container">
       <span class="title">Products</span>
-      <select class="product_sort_container" data-test="product-sort-container" id="sort-select" name="sort-select" data-sentinel-action="select_sort">
+      <select class="product_sort_container" data-test="product-sort-container" id="sort-select" name="sort-select" data-healtriage-action="select_sort">
         <option value="az">Name (A to Z)</option>
         <option value="za">Name (Z to A)</option>
         <option value="lohi">Price (low to high)</option>
@@ -30,7 +30,7 @@
           <div class="inventory_item_name">Sauce Labs Backpack</div>
           <div class="pricebar">
             <div class="inventory_item_price">$29.99</div>
-            <button type="button" class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-backpack" id="add-to-cart-sauce-labs-backpack" name="add-to-cart-sauce-labs-backpack" data-sentinel-action="click_add_backpack">Add Backpack</button>
+            <button type="button" class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-backpack" id="add-to-cart-sauce-labs-backpack" name="add-to-cart-sauce-labs-backpack" data-healtriage-action="click_add_backpack">Add Backpack</button>
           </div>
         </div>
       </div>
@@ -39,7 +39,7 @@
           <div class="inventory_item_name">Sauce Labs Bike Light</div>
           <div class="pricebar">
             <div class="inventory_item_price">$9.99</div>
-            <button type="button" class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-bike-light" id="add-to-cart-sauce-labs-bike-light" name="add-to-cart-sauce-labs-bike-light" data-sentinel-action="click_add_bikelight">Add Bike Light</button>
+            <button type="button" class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-bike-light" id="add-to-cart-sauce-labs-bike-light" name="add-to-cart-sauce-labs-bike-light" data-healtriage-action="click_add_bikelight">Add Bike Light</button>
           </div>
         </div>
       </div>
@@ -48,21 +48,21 @@
           <div class="inventory_item_name">Sauce Labs Bolt T-Shirt</div>
           <div class="pricebar">
             <div class="inventory_item_price">$15.99</div>
-            <button type="button" class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-bolt-t-shirt" id="add-to-cart-sauce-labs-bolt-t-shirt" name="add-to-cart-sauce-labs-bolt-t-shirt" data-sentinel-action="click_add_tshirt">Add T-Shirt</button>
+            <button type="button" class="btn btn_primary btn_small btn_inventory" data-test="add-to-cart-sauce-labs-bolt-t-shirt" id="add-to-cart-sauce-labs-bolt-t-shirt" name="add-to-cart-sauce-labs-bolt-t-shirt" data-healtriage-action="click_add_tshirt">Add T-Shirt</button>
           </div>
         </div>
       </div>
     </div>
   </div>
-  <div id="sentinel-action-log" data-last-action="">none</div>
+  <div id="healtriage-action-log" data-last-action="">none</div>
   <script>
     document.addEventListener("click", (e) => {
-      const el = e.target.closest("[data-sentinel-action]");
-      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+      const el = e.target.closest("[data-healtriage-action]");
+      if (el) document.getElementById("healtriage-action-log").setAttribute("data-last-action", el.getAttribute("data-healtriage-action"));
     });
     document.addEventListener("change", (e) => {
-      const el = e.target.closest("[data-sentinel-action]");
-      if (el) document.getElementById("sentinel-action-log").setAttribute("data-last-action", el.getAttribute("data-sentinel-action"));
+      const el = e.target.closest("[data-healtriage-action]");
+      if (el) document.getElementById("healtriage-action-log").setAttribute("data-last-action", el.getAttribute("data-healtriage-action"));
     });
   </script>
 </body>

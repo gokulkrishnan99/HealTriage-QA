@@ -37,7 +37,7 @@ from benchmarks.report import (
 from benchmarks.schemas import BaselineSummary, HealingCaseOutcome
 from benchmarks.storage import BenchmarkStore
 
-from sentinel.models import FailureCategory, MutationType
+from healtriage.models import FailureCategory, MutationType
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (Phase 6, amended in Phase 6 Addendum)
 - **Date:** 2026-12-02
-- **Context:** Target application SauceDemo (`saucedemo.com`) is a hosted third-party demo site with no upstream source repository or 60-commit git regression log. Furthermore, SentinelAI-QA's own Playwright E2E suite currently has `31` tests (while `tests/unit` has `71`), which is too small for test selection to yield meaningful runtime savings on the repo itself. To build and stress-test the Risk Selection Agent, we use two cleanly separated evaluations: (1) a scripted offline simulation (`is_simulated=True`) across 108/120 tests and 64 commits, and (2) an end-to-end functional CLI demo against real repo git diffs and real `pytest --collect-only` node IDs.
+- **Context:** Target application SauceDemo (`saucedemo.com`) is a hosted third-party demo site with no upstream source repository or 60-commit git regression log. Furthermore, HealTriage-QA's own Playwright E2E suite currently has `31` tests (while `tests/unit` has `71`), which is too small for test selection to yield meaningful runtime savings on the repo itself. To build and stress-test the Risk Selection Agent, we use two cleanly separated evaluations: (1) a scripted offline simulation (`is_simulated=True`) across 108/120 tests and 64 commits, and (2) an end-to-end functional CLI demo against real repo git diffs and real `pytest --collect-only` node IDs.
 
 ## Decisions & Provenance Audit
 
@@ -19,7 +19,7 @@
    - Any `LLMAdapter` may only write `narrative_summary`; risk scores and test selection remain 100% deterministic.
 
 3. **Real CLI vs. Benchmark Separation:**
-   - `sentinel select` runs `[sys.executable, "-m", "pytest", "--collect-only", "-o", "addopts=", ...]` to discover real pytest node IDs and reads real `git log --name-only` history, writing an `@argfile` list consumable directly by `pytest -o addopts="" @data/selected_tests.txt`.
+   - `healtriage select` runs `[sys.executable, "-m", "pytest", "--collect-only", "-o", "addopts=", ...]` to discover real pytest node IDs and reads real `git log --name-only` history, writing an `@argfile` list consumable directly by `pytest -o addopts="" @data/selected_tests.txt`.
    - Because this repo's real suites (`71` unit tests running in `< 12s`; `31` E2E tests) are small, the real CLI output (`8/71` selected) is explicitly documented as a **functional demo, not a savings claim**.
 
 4. **Four Mandatory Safety Nets:**

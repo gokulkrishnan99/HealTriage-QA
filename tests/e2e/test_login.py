@@ -8,8 +8,8 @@ import allure
 import pytest
 from playwright.sync_api import expect
 
-from sentinel.engine.pages import InventoryPage, LoginPage
-from sentinel.models import AppProfile
+from healtriage.engine.pages import InventoryPage, LoginPage
+from healtriage.models import AppProfile
 
 
 @allure.feature("Authentication")

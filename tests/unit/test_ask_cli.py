@@ -1,4 +1,4 @@
-"""Unit & subprocess tests for `sentinel ask` MCP client."""
+"""Unit & subprocess tests for `healtriage ask` MCP client."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from pathlib import Path
 from benchmarks.schemas import BaselineSummary
 from benchmarks.storage import BenchmarkStore
 
-from sentinel.cli import main as cli_main
-from sentinel.knowledge.store import KnowledgeStore
-from sentinel.mcp.ask import AskTheRunClient, route_question
-from sentinel.models import EvidencePointer, ExplainabilityRecord, FailureCategory
+from healtriage.cli import main as cli_main
+from healtriage.knowledge.store import KnowledgeStore
+from healtriage.mcp.ask import AskTheRunClient, route_question
+from healtriage.models import EvidencePointer, ExplainabilityRecord, FailureCategory
 
 
 def _seed_qa_dbs(tmp_path: Path) -> tuple[Path, Path]:
@@ -99,7 +99,7 @@ def test_ask_client_mcp_subprocess_citations_abstention_and_injection(tmp_path: 
     assert r4.abstained is True
     assert "no evidence found" in r4.answer.lower()
 
-    # 5. CLI entrypoint `sentinel ask` (inproc fallback verified via subprocess inside CLI)
+    # 5. CLI entrypoint `healtriage ask` (inproc fallback verified via subprocess inside CLI)
     rc = cli_main(
         [
             "ask",

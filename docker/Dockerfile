@@ -18,7 +18,7 @@ COPY tests ./tests
 
 RUN poetry install --only-root
 
-ENV SENTINEL_LLM_PROVIDER=mock \
-    SENTINEL_APP_PROFILE=apps/saucedemo.yaml
+ENV HEALTRIAGE_LLM_PROVIDER=mock \
+    HEALTRIAGE_APP_PROFILE=apps/saucedemo.yaml
 
 CMD ["poetry", "run", "pytest", "tests/e2e", "--alluredir=allure-results"]

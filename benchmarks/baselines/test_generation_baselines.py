@@ -16,18 +16,18 @@ from benchmarks.datasets.test_generation_stories import (
 )
 from benchmarks.metrics import wilson_ci
 from benchmarks.schemas import BaselineSummary
-from sentinel.agents.code_review import CodeReviewAgent
-from sentinel.agents.test_generation import (
+from healtriage.agents.code_review import CodeReviewAgent
+from healtriage.agents.test_generation import (
     GeneratedTestCase,
     LLMGeneratedSuiteOutput,
     TestGenerationAgent,
     UserStoryInput,
 )
-from sentinel.engine.buggy_builds import BUILTIN_BUGGY_BUILDS
-from sentinel.llm import MockBehavior, MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
-from sentinel.llm.prompts import load_prompt
-from sentinel.validation.code_safety import validate_generated_test_ast
-from sentinel.validation.sanitizer import DOMSanitizer
+from healtriage.engine.buggy_builds import BUILTIN_BUGGY_BUILDS
+from healtriage.llm import MockBehavior, MockFixtureEntry, MockLLMAdapter, compute_prompt_hash
+from healtriage.llm.prompts import load_prompt
+from healtriage.validation.code_safety import validate_generated_test_ast
+from healtriage.validation.sanitizer import DOMSanitizer
 
 
 def _build_gen_mock_adapter(

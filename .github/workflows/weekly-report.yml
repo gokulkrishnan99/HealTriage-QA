@@ -29,10 +29,10 @@ jobs:
 
       - name: Generate weekly Markdown and HTML report
         env:
-          SENTINEL_LLM_PROVIDER: mock
-          SENTINEL_VECTOR_BACKEND: numpy
+          HEALTRIAGE_LLM_PROVIDER: mock
+          HEALTRIAGE_VECTOR_BACKEND: numpy
         run: |
-          sentinel report --out-dir reports/weekly --period-days 7
+          healtriage report --out-dir reports/weekly --period-days 7
 
       - name: Upload weekly quality report artifacts
         if: always()
