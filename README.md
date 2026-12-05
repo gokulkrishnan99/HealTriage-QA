@@ -39,7 +39,7 @@
 
 ### Grafana & Compose Telemetry Status (`NOT RUNTIME-VERIFIED`)
 
-> **Placeholder:** Grafana dashboards ([dashboards/healtriage-overview.json](dashboards/healtriage-overview.json)) and Prometheus/Redpanda wiring ([docker-compose.yml](docker-compose.yml)) are provisioned as code and statically tested against `/metrics`, but **`NOT RUNTIME-VERIFIED`** because Docker Desktop is unavailable on this host. Insert a real Grafana screenshot here after running `docker compose up -d` per [docs/release-checklist.md](docs/release-checklist.md).
+> **Placeholder:** Grafana dashboards ([dashboards/healtriage-overview.json](dashboards/healtriage-overview.json)) and Prometheus/Redpanda wiring ([docker-compose.yml](docker-compose.yml)) are provisioned as code and statically tested against `/metrics`, but **`NOT RUNTIME-VERIFIED`** because Docker Desktop is unavailable on this host. Insert a real Grafana screenshot here after running `docker compose up -d`.
 
 ---
 
@@ -228,4 +228,4 @@ Targeted unit tests in [tests/unit/test_validation_gate.py](tests/unit/test_vali
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
 | **0–8** | Core contracts, SauceDemo E2E, Chaos Mutator, Triage, Healing + 6-point Gate, Observability, Risk Selection, Test Gen + Review, `healtriage-mcp` + Q&A + Feedback Loop + Addendum | Complete |
-| **9** | Claims audit, README restructure, clean-clone test, 30s replay GIF, 90s demo script, repo hygiene, launch docs, `v0.1.0` tag | Complete |
+| **9** | Claims audit, README restructure, clean-clone test, 30s replay GIF, 90s demo script, repo hygiene, `v0.1.0` tag | Complete |

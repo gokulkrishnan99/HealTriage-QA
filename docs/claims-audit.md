@@ -1,6 +1,6 @@
 # Claims Audit (`docs/claims-audit.md`)
 
-Every numerical metric and architectural capability claim across `README.md`, `docs/`, `CHANGELOG.md`, and `docs/launch/` is mapped below to the saved benchmark artifact (`run_id` / file) or automated test that verifies it. Any external dependency or infrastructure item not executed on this host is marked unverified.
+Every numerical metric and architectural capability claim across `README.md`, `docs/`, and `CHANGELOG.md` is mapped below to the saved benchmark artifact (`run_id` / file) or automated test that verifies it. Any external dependency or infrastructure item not executed on this host is marked unverified.
 
 ---
 
@@ -49,7 +49,7 @@ Every numerical metric and architectural capability claim across `README.md`, `d
 Scan script (`scan_repo.py`) checked all tracked working-tree files (`git ls-files`) and the full git diff history (`git log --all -p`):
 
 1. **Hype Terms Checked (`production-grade`, `future of qa`, `autonomous`, `self-driving`, `revolutionary`, `world-class`, `state-of-the-art`):**
-   - Replaced the single working-tree `"production-grade"` occurrence in `docs/design-decisions/ADR-009-observability-and-kafka-evidence.md:32`. Zero remain in source/docs/launch files (`poetry.lock` third-party upstream descriptions for `transformers` / `sentence-transformers` excluded).
+   - Replaced the single working-tree `"production-grade"` occurrence in `docs/design-decisions/ADR-009-observability-and-kafka-evidence.md:32`. Zero remain in source and documentation files (`poetry.lock` third-party upstream descriptions for `transformers` / `sentence-transformers` excluded).
 2. **Real Secrets / API Keys:**
    - **Zero real secrets** in working tree or git history. All matches (`sk-ant-1234...`, `ghp_1234...`, `sk-ant-canary-never-leak-to-mcp`, `sk-ant-dummy-secret`) are deliberate synthetic test fixtures verifying redaction, env stripping, and secret-leak rules.
 3. **Local Absolute Paths / Workstation Identifiers:**
